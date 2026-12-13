@@ -11,7 +11,7 @@ The rigor skills in this family keep you from being **wrong**. This skill keeps 
 
 **Core principle:** the minimum analysis that answers the question, edited with the smallest diff that does the job. Restraint, not cleverness.
 
-**Minimalism and legibility don't fight — they act on different things.** Minimalism governs *machinery*: frameworks, classes, config systems, speculative pipelines — cut them. Legibility governs *logic*: the named intermediate and the `# why:` comment a reader needs — keep them. "One-liner vs. named steps" is never a minimum-code question (both compute the same thing), so it is purely legibility, and legibility wins. Lines spent naming and annotating the real logic are never the over-engineering; machinery always is.
+**Minimalism and legibility don't fight — they act on different things.** Minimalism governs *machinery*: frameworks, classes, config systems, speculative pipelines — cut them. Legibility governs *logic*: the named intermediate and the one-line comment saying why — keep them. "One-liner vs. named steps" is never a minimum-code question (both compute the same thing), so it is purely legibility, and legibility wins. Lines spent naming and annotating the real logic are never the over-engineering; machinery always is.
 
 These principles are adapted from Andrej Karpathy's observations on how LLMs over-assume, overcomplicate, and over-edit — translated to data work.
 
@@ -35,17 +35,17 @@ The other sections of this skill *remove* code. This one governs the code that s
 
 - **Name in economic units.** `wage_real_2015usd`, `emp_per_1k`, `mortality_per_100k` — not `x`, `tmp`, `df2`. The name carries the unit and the transform, so a reader never reconstructs what a column *means* from how it was built.
 - **One conceptual step per line.** Decompose any chain that hides a join, a filter, or a winsorization — each is an analytical *decision* and must be independently reviewable. A pipe that merges, trims the top 1%, and collapses to the month is three decisions wearing one line's clothing.
-- **Annotate the WHY, never the what.** Comment the reason for a choice, not a paraphrase of the syntax. `# why: winsorized at p99 — 3 plants report > $1M/worker, implausible` earns its place; `# loop over rows` does not.
+- **Annotate the WHY, never the what.** Comment the reason for a choice, not a paraphrase of the syntax. `# winsorize at p99, 3 plants report > $1M per worker` earns its place; `# loop over rows` does not.
 
 Test: **"Can a referee follow what each block computes *and why* in one pass, without running it?"** If a block needs you, in the room, to explain it — annotate or decompose it until it doesn't.
 
-### The `# why:` convention — the code-level echo of the decisions log
+### The why-comment — the code-level echo of the decisions log
 
-`data-preparation` already makes you keep a **decisions log** of every consequential cleaning/spec choice with its rationale. The `# why:` comment is that log echoed at the site where the decision lives in code. The rule: **a decision that earns a line in the log earns a `# why:` where it happens.** Sample restrictions, trim/winsorize thresholds, the deflator and base year, the choice of fixed effect, the cluster level, a recode mapping — each gets:
+`data-preparation` already makes you keep a **decisions log** of every consequential cleaning/spec choice with its rationale. A one-line comment is that log echoed at the site where the decision lives in code. The rule: **a decision that earns a line in the log earns a comment where it happens.** Sample restrictions, trim/winsorize thresholds, the deflator and base year, the choice of fixed effect, the cluster level, a recode mapping — each gets:
 
-`# why: <decision> — <reason/evidence>`
+`# <decision>, <reason>` — sparse, lowercase, one line, in the author's voice (`code-style`): `# drop entrants after 2011q4, fewer than 4 quarters`
 
-The log gives a reader the narrative; the `# why:` gives them the same reason without leaving the code.
+The log gives a reader the narrative; the comment gives them the same reason without leaving the code.
 
 ## Surgical Changes — touch only what the task needs
 
@@ -53,7 +53,7 @@ A notebook or analysis script usually belongs to someone, encodes decisions you 
 
 - **Every changed line should trace to the request.** If you can't explain why a line is in the diff, it shouldn't be.
 - **Don't refactor working code you were only asked to tweak.** Adding a column is not license to restructure the whole pipeline, rename variables, or "modernize" the syntax.
-- **Match the existing style.** Follow the file's conventions (tidyverse vs. base R, the existing naming, the existing structure) even if you'd personally write it differently. Consistency beats your preference. A new file with no neighbor to match takes the house voice in `code-style`.
+- **Match the existing style.** Follow the file's conventions (tidyverse vs. base R, the existing naming, the existing structure) even if you'd personally write it differently. Consistency beats your preference. A new file with no neighbor to match takes the house voice in `code-style`. A neighbor an agent wrote (a header docblock, assert helpers, `cat()` narration) is not a style to match; take `code-style`.
 - **Clean up only your own mess.** Remove the imports/variables/intermediate frames that *your* change orphaned. Leave pre-existing dead code alone — **mention** it, don't delete it, unless asked.
 - **Keep diffs reproducible.** Don't reorder cells, re-run-and-commit unrelated output, or reshuffle a pipeline so the diff is unreadable. A reviewer should be able to see exactly what you changed and why.
 
@@ -80,7 +80,7 @@ Many independent units — bootstrap or permutation draws, simulation reps, plac
 RNGkind("L'Ecuyer-CMRG"); set.seed(20260925)
 ids <- as.character(1:999)
 streams <- setNames(Reduce(\(s, i) parallel::nextRNGStream(s), ids[-1],
-                           .Random.seed, accumulate = TRUE), ids)   # why: stream fixed by id, not job slot
+                           .Random.seed, accumulate = TRUE), ids)   # stream fixed by id, not job slot
 n_workers <- parallel::detectCores() - 2L
 done <- if (file.exists(ckpt)) readRDS(ckpt) else list()   # named by draw id
 todo <- setdiff(ids, names(Filter(\(r) r$ok, done)))
@@ -90,7 +90,7 @@ res  <- parallel::mclapply(todo, \(id) {
                    error = \(e) list(ok = FALSE, why = conditionMessage(e)))
         }, mc.cores = n_workers)
 done[todo] <- res
-saveRDS(done, tmp <- paste0(ckpt, ".tmp")); file.rename(tmp, ckpt)   # why: atomic — a crash never leaves a half-written checkpoint
+saveRDS(done, tmp <- paste0(ckpt, ".tmp")); file.rename(tmp, ckpt)   # atomic, a crash never leaves a half-written checkpoint
 ```
 
 `future::plan(multicore, workers = n_workers)` with `future.apply::future_lapply` is the equivalent, but `future.seed = TRUE` is reproducible only for a fixed element order: on resume, pass `future.seed = unname(streams[todo])` (or set the stream per id as above) so the subset doesn't shift the streams. Python: `concurrent.futures.ProcessPoolExecutor` or `joblib`; Julia: `Threads.@threads` or `Distributed.pmap`.
@@ -102,7 +102,7 @@ saveRDS(done, tmp <- paste0(ckpt, ".tmp")); file.rename(tmp, ckpt)   # why: atom
 - Silently picking between two materially different analytical approaches without surfacing the tradeoff.
 - Diving into a non-trivial change — or starting at the step the user pointed you to mid-task — without writing a short plan first; or writing the plan but coding before the user confirmed it.
 - A 200-line cell doing what 50 readable lines would.
-- An analytical decision (a winsorize, a sample cut, a deflator, a cluster level) sitting in the code with no `# why:` at its site.
+- An analytical decision (a winsorize, a sample cut, a deflator, a cluster level) sitting in the code with no comment at its site.
 
 ## Common rationalizations
 

@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# PreToolUse hook (Write|Edit) for the causal-powers plugin: the author's script
+# voice, delivered at the moment a script is written.
+#
+# WHY THIS EXISTS: code-style loaded in 3 of 124 field-eval sessions, and the
+# scripts came out in the model's own voice (|>, header docblocks, assert
+# batteries, cat() narration). The voice has to be in context when the file is
+# written, not when a skill happens to load. PreToolUse additionalContext lands
+# only after the tool has run, so for the FIRST new script of each language in a
+# session (per agent, so a subagent gets its own) this hook denies the write once
+# and hands the voice back as the reason; the model rewrites and writes again.
+# Edits to an existing file are never denied: the voice arrives as context, and
+# the file's own style wins if the author wrote it.
+#
+# Conventions mirror the other hooks: no jq, always exit 0, kill-switch below.
+
+set -uo pipefail
+case ",${CAUSAL_POWERS_DISABLED_HOOKS:-}," in *",script-voice,"*) exit 0 ;; esac
+
+payload="$(cat 2>/dev/null || true)"
+field() {
+  printf '%s' "$payload" | grep -oE "\"$1\"[[:space:]]*:[[:space:]]*\"[^\"]*\"" | head -1 \
+    | sed -E 's/.*:[[:space:]]*"([^"]*)"$/\1/'
+}
+tool="$(field tool_name)"
+path="$(field file_path)"
+session_id="$(field session_id)"; session_id="${session_id:-unknown}"
+agent_id="$(field agent_id)"; agent_id="${agent_id:-main}"
+
+case "$path" in
+  *.R|*.r) lang=r ;;
+  *.jl) lang=julia ;;
+  *.py) lang=python ;;
+  *) exit 0 ;;
+esac
+
+state="${TMPDIR:-/tmp}/cp-voice-${session_id}-${agent_id}-${lang}"
+[ -f "$state" ] && exit 0
+: > "$state" 2>/dev/null || exit 0
+
+choices="Every construction or estimation choice this script makes (unit and collapse, rows dropped, each join and its unmatched rows, missing vs zero, zeros under a log, deflator, weights, fixed effects, clustering, window) goes in the Choices I made table of your reply. Write each such line so the choice is visible, with a one-line comment; distinct(key, .keep_all = TRUE) keeps the first record and ifelse(is.na(x), 0, x) makes a missing row a zero, so both are choices, not idioms."
+
+case "$lang" in
+  r) voice="The author's R voice. Library block first, one per line: arrow, dplyr, readr, lubridate, stringr, fixest, ggplot2, ggthemes (tidyr:: and scales:: namespaced inline; never library(tidyverse)). Then the loads, the main table named df. Then chunks of 5-30 lines under hash-wall banners: ################ topic ################. %>% never |>; <- for assignment; 2-space indent; short pipes of 3-6 verbs reassigned in place (df <- df %>% ...), one decision per pipe; every join with explicit by = c(...). Checks are bare expressions printed at a data boundary: nrow(df) and summary(df) after a load; after a join nrow before and after, df %>% count(key) %>% filter(n > 1), anti_join(...) for who did not match, colSums(is.na(...)) on the merged-in columns, and sum(x) against the source total. Regressions with fixest (feols, fepois, etable). Plots piped into ggplot + theme_hc() + scale_*_ptol(), ggsave PDF at 8.33 x 5 in. saveRDS after anything expensive. Comments sparse, lowercase, one line. Never: a header docblock, functions wrapping chunks, check helper functions, cat() or message() narration, stopifnot batteries (one stopifnot only if the script runs unattended or to enforce a claim)." ;;
+  julia) voice="The author's Julia voice: write the paper's equations. using block first, then loads (df = ... |> DataFrame), then chunks under hash-wall banners. Greek parameters (θ β γ δ σ μ), single-capital matrices (X, Z, W), one-line formulas that read like the model section. Build columns, name the column list once, X = Matrix{Float64}(df[!, cols]). Optim + ForwardDiff for estimation; Threads.@threads + SharedVector when units share one dataset, @everywhere + pmap with Random.seed!(k) inside each Monte Carlo rep. @save / @load JLD2 after anything expensive. Checks are bare expressions (size(X), mean(x), @time f(θ)). Never: modules, structs as config, a main function, docstrings on a one-off, a logging framework." ;;
+  python) voice="The author's Python voice: a flat script. Imports, then ALL_CAPS constants, then def helpers, each right above a module-level driver loop. No main(), no if __name__ == '__main__', no argparse, no classes, no logging framework, no docstring header. Print a count at each data boundary. For a scrape: keep every raw response on disk with the scrape date, record expected vs collected counts per query, and say where pagination or rate limits could truncate the result." ;;
+esac
+
+esc() {
+  local s="$1"
+  s="${s//\\/\\\\}"; s="${s//\"/\\\"}"; s="${s//$'\n'/\\n}"; s="${s//$'\t'/\\t}"
+  printf '%s' "$s"
+}
+
+if [ "$tool" = "Write" ] && [ ! -e "$path" ]; then
+  reason="Causal Powers: before the first new ${lang} script of this session, write it in the author's voice, not yours. ${voice} ${choices} Rewrite the file in this voice and write it again; this notice appears once per session."
+  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}\n' "$(esc "$reason")"
+else
+  ctx="Causal Powers: ${voice} If this file was written by the author, its own style wins over this summary. ${choices}"
+  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","additionalContext":"%s"}}\n' "$(esc "$ctx")"
+fi
+exit 0

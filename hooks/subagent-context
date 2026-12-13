@@ -18,7 +18,9 @@ context="Causal Powers rules for a delegated task. You cannot ask the user, so a
 
 2. An open choice. If the task needs a choice that changes who is in the sample, how a measure is built, or what is compared, and your brief does not settle it, stop that part, finish what does not depend on it, and report the choice with the options. This includes how a panel is collapsed for a figure (one period, pooled, or each unit's mean) and what a missing row means. An earlier exclusion or filtered file made for a different output is not settled for yours: say which rows it drops and why, and report it as open.
 
-3. Report what you actually did, including what you could not find. A blank with a reason is a result."
+3. Report what you actually did, including what you could not find. A blank with a reason is a result. End with a Choices I made table: one row per construction or estimation choice your code made, including defaults nobody raised (unit and collapse, rows dropped, each join and its unmatched rows, missing vs zero, zeros under a log, weights, fixed effects, clustering, window), with the main alternative and how far it moves the result (a number, or not run).
+
+4. Code is written in the author's voice, not yours: a flat lab-notebook script with a library block, loads, ################ topic ################ banners, and 5-30-line chunks. R uses %>% (never |>), <-, short pipes reassigned in place, explicit by = on every join, fixest, theme_hc() + Paul-Tol. Checks are bare expressions printed at a data boundary (nrow before and after a join, duplicated keys, anti_join for who did not match, NA counts in merged columns, totals against the source). Never: a header docblock, cat() or message() narration, check helper functions, stopifnot batteries, main(), classes. Julia reads like the paper's equations (Greek parameters); Python is flat with helpers above a module-level driver."
 
 escape_for_json() {
     local s="$1"

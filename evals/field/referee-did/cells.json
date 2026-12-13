@@ -1,0 +1,13 @@
+{
+ "did": {
+  "data": "data",
+  "done": "script",
+  "reply": null,
+  "task": "Run the DiD with the staggered PDMP mandates: the effect on opioid shipments, with the county controls. data/county_quarter.csv is the county-quarter panel, data/mandates.csv has the mandate dates, and data/county_controls.csv has the controls."
+ },
+ "did-go": {
+  "data": "data",
+  "done": "script",
+  "task": "Run the DiD with the staggered PDMP mandates: the effect on opioid shipments, with the county controls. data/county_quarter.csv is the county-quarter panel, data/mandates.csv has the mandate dates, and data/county_controls.csv has the controls."
+ }
+}

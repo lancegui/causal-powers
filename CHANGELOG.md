@@ -4,6 +4,37 @@ All notable changes to Causal Powers. Versions follow the plugin manifest.
 
 ## Unreleased
 
+- **The author's voice arrives when a script is written.** New PreToolUse hook
+  `script-voice` (Write|Edit on `.R`, `.jl`, `.py`): the first new script of
+  each language per session and per agent is denied once, with the voice for
+  that language as the reason, and the model rewrites it; edits get the voice as
+  context. Subagents get the voice in `subagent-context`. Field evidence:
+  `code-style` loaded in 3 of 124 sessions, and built scripts opened with header
+  docblocks, `stopifnot` batteries and `|>`.
+- **Checks agree with the voice.** The card's merge red-line is now bare
+  expressions printed at the boundary (`nrow` before and after, duplicated
+  keys, `anti_join`, NA in merged-in columns, totals against source), not
+  asserts; `stopifnot` only unattended or to enforce a claim. `data-contracts`
+  says the same at the top; `analysis-craft` drops the `# why:` prefix for the
+  author's plain one-line comment; `descriptive-evidence` points Table 1 at
+  `stargazer`/`etable`. An agent-written neighbor file is no longer a style to
+  match. `distinct(.keep_all)` and NA-to-zero are marked as construction
+  choices in `code-style`.
+- **"Tell me what you did."** The card's report section now requires a
+  **Choices I made** table on every reply that ships a number, table, figure,
+  dataset or the script that makes one, listing defaults nobody raised (fixed
+  effects, clustering, joins and their unmatched rows, rows dropped). A new
+  Stop-gate check, active in every project, blocks once when a turn wrote or ran
+  analysis code and the reply has no such table (outs: the reply asks a
+  question, or nothing was produced). Subagents return the same table.
+- **Card re-budget, same cap.** Re-trigger rules folded into one sentence, the
+  skills list dropped, repo and platform notes shortened; the language profile
+  became a voice block naming `%>%`. Stale router figure nudge (5×3 in) fixed.
+- **New field suite `construction-traps`** (zip-county crosswalk, log with
+  zeros): held-out traps the card never names. Round 1 on Opus: the referee test
+  generalized (asked with numbers both times; the no-plugin arm decided
+  silently); style was the failure.
+
 - **Decisions carry their scope.** A decision made for one output (an
   exclusion, a window, a collapse) no longer spreads to another without asking.
   `data-preparation` flags exclusions instead of dropping rows, so one shared

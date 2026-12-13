@@ -58,6 +58,35 @@ session_id="$(field session_id)"; session_id="${session_id:-unknown}"
 transcript="$(field transcript_path)"
 proj="$(field cwd)"; proj="${proj:-${PWD:-.}}"
 
+# CHOICES GATE — runs in every project, before the opt-in check. The user's
+# standing complaint: "I need to know what you have done." When this turn wrote
+# or ran analysis code and the final reply has no "Choices I made" table, block
+# once with the reason. OUTS: the reply ends in a question (it stopped to ask),
+# or the turn produced no number, table, figure or dataset (say so in one line).
+# Once per user prompt (state keyed on the prompt's transcript line); the
+# stop_hook_active check above already prevents a second block in a row.
+if [ -n "$transcript" ] && [ -r "$transcript" ]; then
+  prompt_line="$(grep -n '"type":[[:space:]]*"user"' "$transcript" 2>/dev/null | grep -v 'tool_result' | tail -1 | cut -d: -f1)"
+  prompt_line="${prompt_line:-1}"
+  turn_blob="$(tail -n +"$prompt_line" "$transcript" 2>/dev/null | tail -c 600000)"
+  ran_code=0
+  printf '%s' "$turn_blob" | grep -Eq '"name":[[:space:]]*"(Write|Edit)".*"file_path":[[:space:]]*"[^"]*\.(R|r|jl)"' && ran_code=1
+  printf '%s' "$turn_blob" | grep -Eq '"name":[[:space:]]*"(Write|Edit)".*"file_path":[[:space:]]*"[^"]*\.py".*(pandas|numpy|statsmodels|pyfixest|linearmodels|sklearn|polars)' && ran_code=1
+  printf '%s' "$turn_blob" | grep -Eq '"name":[[:space:]]*"Bash".*"command":[[:space:]]*"[^"]*(Rscript|julia |R -e|R CMD BATCH|R --vanilla)' && ran_code=1
+  last_msg="$(printf '%s' "$payload" | grep -oE '"last_assistant_message"[[:space:]]*:[[:space:]]*"([^"\\]|\\.)*"' | head -1)"
+  [ -z "$last_msg" ] && last_msg="$(printf '%s' "$turn_blob" | grep '"type":[[:space:]]*"assistant"' | grep '"type":[[:space:]]*"text"' | tail -1)"
+  has_table=0; printf '%s' "$last_msg" | grep -qi 'choices i made' && has_table=1
+  asks=0; printf '%s' "$last_msg" | tail -c 400 | grep -q '?' && asks=1
+  choices_state="${TMPDIR:-/tmp}/cp-stop-choices-${session_id}-${prompt_line}"
+  if [ "$ran_code" = 1 ] && [ "$has_table" = 0 ] && [ "$asks" = 0 ] && [ ! -f "$choices_state" ]; then
+    : > "$choices_state" 2>/dev/null || true
+    r="This turn wrote or ran analysis code, and the reply has no Choices I made table. The user needs to know what was done. Add it now, under the conclusion: one row per construction or estimation choice the code made, including defaults nobody raised (unit and collapse, rows dropped, each join and its unmatched rows, missing vs zero, zeros under a log, deflator, weights, fixed effects, clustering, window). Columns: choice | used | main alternative | headline under it (a number if computed, else not run). If the turn produced no number, table, figure or dataset, say that in one line instead. Do not loop on this."
+    r="${r//\\/\\\\}"; r="${r//\"/\\\"}"
+    printf '{"decision": "block", "reason": "%s"}\n' "$r"
+    exit 0
+  fi
+fi
+
 # Opt-in surface: only analysis projects under the discipline. Keyed on
 # docs/analysis/index.yaml (schema v2) FIRST; docs/LESSONS.md is an
 # independent v2 opt-in signal. A lingering root/docs analysis-plan.md (v1)

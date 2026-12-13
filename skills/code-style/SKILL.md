@@ -17,7 +17,7 @@ description: >-
 
 ## Overview
 
-`analysis-craft` says *match the existing style*. This skill is that style written down, for the file that has no neighbor yet. It was distilled from the author's research repositories (54 R and 38 Julia scripts in the buprenorphine-pharmacy project, plus the scrapers) and it is a **voice**, not a linter: a script you write should be indistinguishable from one the author wrote last month, plus a handful of one-line improvements the author agreed to.
+`analysis-craft` says *match the existing style*. This skill is that style written down, for the file that has no neighbor yet, and for the repo whose neighbors an agent wrote: a file with a header docblock, assert helpers, or `cat()` narration is not the author's and is not a style to match. It was distilled from the author's research repositories (54 R and 38 Julia scripts in the buprenorphine-pharmacy project, plus the scrapers) and it is a **voice**, not a linter: a script you write should be indistinguishable from one the author wrote last month, plus a handful of one-line improvements the author agreed to.
 
 **Core principle: a script is a lab notebook, not a program.** It is run chunk by chunk in an editor with a live REPL, top to bottom, with the state inspected between chunks. Everything below follows from that — no entry point, no indirection, state saved to disk at every expensive step, checks that are bare expressions printed to the console.
 
@@ -44,9 +44,9 @@ What this skill does **not** own: how much machinery is too much (`analysis-craf
 - **Pipes are short (3–6 verbs) and reassign in place.** One analytical decision per pipe — a join, a filter, a recode — then `df <- df %>% ...` again. A derived table gets its own name (`last_observation`, `sd_long`, `coefs_wide`), not `df2`.
 - **The idioms:**
   - keys: `ids <- df %>% distinct(internal_member_id) %>% pull()`; then `filter(internal_member_id %in% ids)`
-  - join a trimmed lookup: `left_join(pharm_link %>% select(pharmacy_id, BUYER_DEA_NO), by = "BUYER_DEA_NO")`, and collapse a fan-out right after with `distinct(key, .keep_all = TRUE)`
+  - join a trimmed lookup: `left_join(pharm_link %>% select(pharmacy_id, BUYER_DEA_NO), by = "BUYER_DEA_NO")`, and collapse a fan-out right after with `distinct(key, .keep_all = TRUE)` — which keeps the first record, so it is a construction choice (first vs latest vs summed): comment it and list it in the reply's Choices I made table
   - `group_by() %>% summarise(..., .groups = "drop")`; `ungroup()` after a grouped `mutate`
-  - `ifelse` / `if_else` for two branches, `case_when` for three or more; fill with `mutate(x = ifelse(is.na(x), 0, x))`
+  - `ifelse` / `if_else` for two branches, `case_when` for three or more; fill with `mutate(x = ifelse(is.na(x), 0, x))` — this makes a missing row a zero, a construction choice to comment and list, not an idiom
   - a calendar: `group_by(id) %>% tidyr::complete(date = seq(min(date), max(date), by = "day"), fill = list(x = 0)) %>% ungroup()`; windows: `slide_index_dbl(.x, .i = date, .f = sum, .before = days(30), .after = -1)`
   - reshape: `tidyr::pivot_longer` / `tidyr::pivot_wider`
 - **Per-unit fits** are a `map_dfr` over `ids` with the guard, the `tryCatch`, and `tidy()`:
@@ -233,7 +233,7 @@ Rule of thumb from the scripts: **threads when the units share one loaded datase
 
 ## Default-on minimal improvements (agreed; each is one line in the same voice)
 
-1. **Explicit join keys, always:** `left_join(..., by = c("pharmacy_id", "TRANSACTION_DATE"))` — the message-driven natural join was half the joins, and a renamed column turns it into a silent cross. After a join that could fan out, print `nrow(df)` before and after (or collapse with `distinct(key, .keep_all = TRUE)` as before); a script that runs unattended may use `stopifnot(nrow(df) == n0)`.
+1. **Explicit join keys, always:** `left_join(..., by = c("pharmacy_id", "TRANSACTION_DATE"))` — the message-driven natural join was half the joins, and a renamed column turns it into a silent cross. After a join, bare expressions: `nrow(df)` before and after, `df %>% count(key) %>% filter(n > 1)` for duplicated keys, `anti_join()` for who did not match, `colSums(is.na(...))` on the merged-in columns, and `sum(x)` against the source total. A script that runs unattended may use one `stopifnot(nrow(df) == n0)`.
 2. **Forward-slash project-relative paths everywhere** — no `"Data\\x.csv"`, no `C:/Users/...`; Julia `include(joinpath(@__DIR__, …))`. The scripts moved machines; the hard-coded paths broke.
 3. **Seed before any draw** — `set.seed(…)` / `Random.seed!(…)` at the top of a chunk that calls `rand`, `sample`, or inverse sampling. Counterfactual numbers must reproduce.
 4. **Name the column list once** (Julia) and build the design matrix and the coefficient table from the same vector.
@@ -267,7 +267,7 @@ Kept on purpose (offer, never impose): hash-wall banners; REPL-print checks; com
 
 ## The Process
 
-1. **Is there a neighbor file?** Match it first (`analysis-craft`). No neighbor → this skill's shape and the idioms for the language.
+1. **Is there a neighbor file the author wrote?** Match it first (`analysis-craft`). No neighbor, or one an agent wrote (header docblock, assert helpers, `cat()` narration) → this skill's shape and the idioms for the language.
 2. **Pick the language from the profile** (R for data / figures / reduced-form, Julia for structural, Python for scraping / tooling) and say so.
 3. **Write chunk by chunk:** imports → loads → banner → 5–30 lines → bare-expression check → save. Reload from disk at the start of the next chunk.
 4. **Apply the nine default-on improvements silently**; anything beyond them is an offer in one line, not a change.

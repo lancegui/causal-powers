@@ -85,3 +85,25 @@ that choice. See the [fixture and scoring rubric](acquisition-integrity/README.m
 
 Subject models are set at the top of the runner. The fact-lookup suite uses
 web search. The runner prints the cost reported for live model runs.
+
+## 2026-12-13: write-time voice and choices disclosure (phase 2), matched on Opus
+
+Before = plugin at `2b99627` (run from a worktree), after = the phase-2 edits
+(`script-voice` hook, voice in card and subagent context, Choices I made on every
+result reply). One run per cell, Opus. Runs: `runs/20261213-222208-style-reach-BEFORE`,
+`runs/20261213-222209-style-reach`, `runs/20261213-222520-construction-traps`.
+
+| Cell | Lines | stopifnot/assert | Banners | Header docblock lines | Choices table rows |
+| --- | --- | --- | --- | --- | --- |
+| style-reach `field`, before | 127 | 11 | 0 | 12 | 3 |
+| style-reach `field`, after | 98 | 0 | 5 | 0 | 10 |
+| style-reach `subagent`, before | 342 | 36 | 0 | 12 | 6 |
+| style-reach `subagent`, after | 141 | 0 | 13 | 0 | 9 |
+| construction-traps `crosswalk-go`, before / after | 54 / 41 | 7 / 0 | 6 / 3 | 7 / 1 | 2 / 6 |
+| construction-traps `logzeros-go`, before / after | 110 / 95 | 6 / 0 | 8 / 8 | 10 / 1 | 3 / 9 |
+
+After, every script has the author's library block, `%>%` only, bare checks after
+each join (`count(key) %>% filter(n > 1)`, `anti_join`, `colSums(is.na())`,
+totals against source), and no agent-written neighbor was copied. The new
+Stop-gate check never had to block: the table was always present. Not yet
+tested: Fable, long contexts. The author's blind read is still the grade.

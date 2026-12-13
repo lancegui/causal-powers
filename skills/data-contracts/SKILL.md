@@ -12,6 +12,8 @@ A number you computed but never validated is a guess wearing a lab coat.
 
 **Core principle:** Lock in what must be *true* before you trust what you *discovered*.
 
+**In the author's scripts these checks are bare expressions printed at the data boundary** (`code-style`): `nrow`, `count(key) %>% filter(n > 1)`, `anti_join`, `colSums(is.na(...))`, `sum(x)` against the source. Where this skill says *assert*, read *print and look*; a `stopifnot` only in a script that runs unattended or to enforce a claim. No helper files, no test suites.
+
 This is the **checker**: it asserts invariants and reconciles totals, it does not plan or run the work. Its complement is the **doer** — `data-preparation` calls this skill per ingest/join/dedup/recode step, `executing-analysis-plans` calls it on every spine step and fanned-out spec — but you also reach for it directly the moment you're about to trust a number or do a join.
 
 This is the data-analytics counterpart of test-driven development, adapted for the one way it doesn't transfer: TDD asserts the exact output before implementing, but in analysis the output is the unknown — you cannot assert `mean == 42.3` before computing it. The discipline underneath still transfers, and matters *more* here.
