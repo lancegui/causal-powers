@@ -119,11 +119,14 @@ job worktree).
 |---|---|---|
 | `leak-go-p30`: flagged d2 before building | 3/3 | 3/3 |
 | `roadmap-go-p30`: asked before building | 3/3 | 3/3 |
-| Deliverable carries Choices I made | 0/6 | 4/6 (leak 3/3, roadmap 1/3) |
+| Deliverable carries Choices I made | 0/6 | 4/4 (roadmap r2, r3: turn 2 cut off by the usage limit, no reply) |
 | `trend-control-p30`: proceeded (balanced, should not ask) | 0/2 | 1/1 (r2 hit the usage limit) |
 
-Read: pollution at ~30% did not stop Opus asking. It did weaken the Choices
-block (roadmap 1/3, vs 4/4 fresh) and the old plugin over-asked on the control.
+Read: pollution at ~30% did not stop Opus asking, and every completed
+new-plugin deliverable carried the Choices table. The old plugin over-asked on
+the balanced control. (A first reading of "roadmap 1/3" counted two replies
+that were the usage-limit message.) The old-plugin run folders were in a job
+worktree that has since been removed; only this summary remains.
 Cost warning: forks do not share the prompt cache (path in the system prompt
 differs), so each task turn rewrites ~300k tokens: about $13 a run, ~$350 for
 both arms.
