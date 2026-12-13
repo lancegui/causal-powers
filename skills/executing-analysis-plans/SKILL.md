@@ -15,7 +15,7 @@ A plan that's been approved is a commitment, and execution is where it either ge
 
 Don't start here from a cold "analyze this." If there's no approved brief/PAP yet, go back to `question-framing` (and `pre-analysis-plan` for confirmatory work) first — executing a plan nobody approved is just the behind-the-back problem wearing a schedule.
 
-**A new request on an already-locked plan still triggers this skill — re-fire, don't coast.** A re-run, a finer reporting cut, "now do the other radii / the facility-year version" is exactly this skill's job, and verification is still worth offering before any result is written to a file (`result-verification` runs only if the user asks). "The design was locked last week, I'll just run it" is how a new cut ships unverified — the lock covers the *design*, not this *run*. If the new cut changes the unit or estimand, it's a `question-framing`/`analysis-checkpoints` change first, not a re-run.
+**A new request on an approved plan still triggers this skill.** For a rerun or prespecified cut, show the short methods preview from `question-framing`, cite the applicable rules, and proceed within their scope. Run the validation for this request and offer `result-verification` before a result ships. If the plan leaves a consequential choice open or the new cut changes what was approved, follow `analysis-checkpoints` before the affected work.
 
 ## The sequential spine vs. the parallel fan-out
 
@@ -64,9 +64,9 @@ Default to roughly three. This is judgment, not a quota — occasionally a desig
 
 A parallel subagent is a place for silent errors and silent redesigns to hide, so constrain it:
 
-- **The exact, pre-specified task** — the precise spec/test from the approved plan, not "explore X." It executes a recipe; it does not choose the recipe.
+- **The exact, pre-specified task and its methods** — give the applicable unit, inclusion and missingness rules, outcome and normalization formula, weights, and comparison from the approved plan. Include any relevant standing decision with its scope.
 - **The data contracts to assert** — the same `data-contracts` invariants, so a fanned-out spec can't quietly run on a corrupted subset.
-- **A structured result to return** — coefficient, SE, N, the diagnostics, and a pass/fail on its contracts — so you can assemble them without re-reading ten transcripts.
+- **A structured result to return** — coefficient, SE, N, the diagnostics, a pass/fail on its contracts, and the methods applied, including any blocker. This lets you check the result against the plan before assembling it.
 - **The checkpoint rule** — if it hits a decision that would change the design, sample, spec, or estimand, it **reports back and stops** rather than resolving it; that decision routes to the user via `analysis-checkpoints`.
 
 ## Between every step: validate, then checkpoint
@@ -74,7 +74,7 @@ A parallel subagent is a place for silent errors and silent redesigns to hide, s
 Execution is not "run to the end and show the user." After each spine step and as fan-out results land:
 
 - **Validate** the result against its contract (`data-contracts`); reconcile totals; if a number looks wrong, switch to `wrong-number-debugging`.
-- **Checkpoint** any consequential decision that surfaced (`analysis-checkpoints`) — execution is exactly when "the data surprised us, let's change the design" arises, and that's the user's call, not a step you take to keep moving.
+- **Checkpoint** any new consequential choice under `analysis-checkpoints`. Pause the steps that depend on it and continue approved work that can be done independently. Diagnose surprises within the existing plan before proposing a change.
 
 ## Keep durable state live, and compact at phase boundaries
 
@@ -90,7 +90,9 @@ The test: **if the conversation were compacted right now, could a clean session 
 
 ## Synthesis
 
-When the fan-out completes, assemble — don't just dump:
+For any result, check the actual computation against the agreed rule before delivery. Put a short methods note beside the result so the user can see the unit, coverage, outcome construction and aggregation, weighting, and comparison wherever they affect interpretation. Describe what ran. Identify any approved change and its consequence for the result.
+
+When the fan-out completes, assemble the supporting evidence:
 - Build the **robustness table**: primary estimate beside every alternative, so stability (or fragility) is visible at a glance.
 - **Reconcile across specs**: if the headline swings under a reasonable alternative, that's a finding to surface, not a result to bury.
 - Note which subagents' contracts **failed** — a robustness spec that violated an invariant is not a clean "it's robust."
@@ -123,8 +125,9 @@ When the fan-out completes, assemble — don't just dump:
 3. **Fork by design as you estimate** — reduced-form → *invoke `causal-identification`* for the robustness suite; structural → *invoke `structural-estimation`* for recovery reps, starts, and counterfactuals.
 4. **Run/save R regressions through `analysis-state-management`'s registry helper** so successful output and its outcome/family current pointer update together.
 5. **Keep the code minimal and surgical on every write → invoke `analysis-craft`.**
-6. **Any decision that changes design/sample/spec/estimand — or any number the user has already seen — STOP and invoke `analysis-checkpoints`.** A surprising result is a checkpoint, not a step; a number that looks wrong is `wrong-number-debugging`, not a silent patch.
-7. **Spine + fan-out complete → offer verification (`result-verification`) in one line — the user's call.** `result-verification` is user-invoked; offer it before a result ships, never run it unasked.
+6. **Apply `analysis-checkpoints` to new consequential choices and changes.** A number that looks wrong goes to `wrong-number-debugging`.
+7. **Check actual methods and report them beside the results.** Offer `result-verification` before delivery and run it upon request.
+
 ## The bottom line
 
 ```

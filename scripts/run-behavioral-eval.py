@@ -64,27 +64,33 @@ def isolated_config(with_plugin: bool = False) -> tuple[dict, bool]:
     """Fresh CLAUDE_CONFIG_DIR (copying credentials if file-based). Returns (env, isolated)."""
     import os
     cfg = pathlib.Path(tempfile.mkdtemp(prefix="cp-eval-config-"))
-    src = pathlib.Path.home() / ".claude" / ".credentials.json"
-    if src.exists():
-        shutil.copy(src, cfg / ".credentials.json")
-    else:  # macOS: credentials live in the keychain; materialize into the sandbox
-        kc = sh(["security", "find-generic-password", "-s", "Claude Code-credentials", "-w"])
-        if kc.returncode == 0 and kc.stdout.strip():
-            (cfg / ".credentials.json").write_text(kc.stdout)
-    if (cfg / ".credentials.json").exists():
-        (cfg / ".credentials.json").chmod(0o600)
-    if with_plugin:
-        seed_plugin(cfg)
-    env = dict(os.environ, CLAUDE_CONFIG_DIR=str(cfg))
-    env.pop("CLAUDECODE", None)  # allow nesting inside a Claude Code session
-    probe = sh(["claude", "-p", "reply with exactly: ok", "--model", "claude-haiku-4-5"],
-               env=env, timeout=120)
-    if probe.returncode == 0 and "ok" in probe.stdout.lower():
-        return env, True
-    detail = (probe.stderr.strip() or probe.stdout.strip())[:200]
-    hint = " (CLI auth: run `claude /login` in a terminal)" if "not logged in" in detail.lower() else ""
-    print(f"WARNING: isolated config probe failed ({detail}){hint}; "
-          "falling back to user config — baseline may be contaminated by installed plugins.")
+    isolated = False
+    try:
+        src = pathlib.Path.home() / ".claude" / ".credentials.json"
+        if src.exists():
+            shutil.copy(src, cfg / ".credentials.json")
+        else:  # macOS: credentials live in the keychain; materialize into the sandbox
+            kc = sh(["security", "find-generic-password", "-s", "Claude Code-credentials", "-w"])
+            if kc.returncode == 0 and kc.stdout.strip():
+                (cfg / ".credentials.json").write_text(kc.stdout)
+        if (cfg / ".credentials.json").exists():
+            (cfg / ".credentials.json").chmod(0o600)
+        if with_plugin:
+            seed_plugin(cfg)
+        env = dict(os.environ, CLAUDE_CONFIG_DIR=str(cfg))
+        env.pop("CLAUDECODE", None)  # allow nesting inside a Claude Code session
+        probe = sh(["claude", "-p", "reply with exactly: ok", "--model", "claude-haiku-4-5"],
+                   env=env, timeout=120)
+        isolated = probe.returncode == 0 and "ok" in probe.stdout.lower()
+        if isolated:
+            return env, True
+        detail = (probe.stderr.strip() or probe.stdout.strip())[:200]
+        hint = " (CLI auth: run `claude /login` in a terminal)" if "not logged in" in detail.lower() else ""
+        print(f"WARNING: isolated config probe failed ({detail}){hint}; "
+              "falling back to user config — baseline may be contaminated by installed plugins.")
+    finally:
+        if not isolated:
+            shutil.rmtree(cfg, ignore_errors=True)
     env = dict(os.environ)
     env.pop("CLAUDECODE", None)
     return env, False

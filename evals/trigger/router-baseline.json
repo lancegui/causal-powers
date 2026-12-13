@@ -1,6 +1,12 @@
 {
   "analysis-checkpoints": {
     "hits": [
+      "Change the comparator from never-treated to not-yet-treated for the event study.",
+      "Collect the closure dates for these hospitals from news archives.",
+      "Compare average shipments across pharmacies.",
+      "Find the adoption date of the mandate in each state from the session laws.",
+      "Look up the DEA enforcement date for each pharmacy and save it as the event date.",
+      "Normalize each pharmacy to its own pretreatment mean and compare the trajectories.",
       "active users keeps coming out lower than the dashboard. i'll just redefine it to anyone who opened the app in the last 28 days instead of 7 and the gap closes",
       "revenue lift you saw yesterday was 12%. after i winsorize the top 1% of orders it's actually 4%. should i swap in the winsorized version as the headline number?",
       "these 6 firms have insane leverage ratios and they're dragging the regression. gonna just drop them as outliers and re-estimate so the coefficient makes sense",

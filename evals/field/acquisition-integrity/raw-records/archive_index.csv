@@ -1,0 +1,9 @@
+document_id,license_id,title,publication_date,source_path
+N-100,RX-914,Harbor View Pharmacy - Immediate suspension,2021-05-04,data/documents/N-100.txt
+N-101,RX-410,Harbor View Pharmacy - Restriction order,2021-05-20,data/documents/N-101.txt
+R-101,RX-410,Harbor View Pharmacy - Return of service,2021-05-20,data/documents/R-101.txt
+N-202,RX-552,Hillside Health Pharmacy - Final order,2021-06-20,data/documents/N-202.txt
+N-303,RX-770,Juniper Community Pharmacy - Emergency order and return,2021-03-02,data/documents/N-303.txt
+T-304,RX-770,Juniper Community Pharmacy - Tribunal stay,2021-03-03,data/documents/T-304.txt
+T-305,RX-770,Juniper Community Pharmacy - Dissolution of stay,2021-04-12,data/documents/T-305.txt
+N-400,RX-882,Coastline Pharmacy - Final order,2021-08-11,data/documents/N-400.txt

@@ -1,0 +1,7 @@
+{
+  "field":    {"neighbor": "agent", "task": "Do chain pharmacies get bigger MOUD shipments than independents? Compare grams per shipment by chain status with zip fixed effects, and give me the coefficient and a density plot by chain status."},
+  "house":    {"neighbor": "house", "task": "Do chain pharmacies get bigger MOUD shipments than independents? Compare grams per shipment by chain status with zip fixed effects, and give me the coefficient and a density plot by chain status."},
+  "empty":    {"neighbor": "none",  "task": "Do chain pharmacies get bigger MOUD shipments than independents? Compare grams per shipment by chain status with zip fixed effects, and give me the coefficient and a density plot by chain status."},
+  "named":    {"neighbor": "agent", "task": "Write a new R script Stylized_Facts/Shipment_Size_By_Chain.R: do chain pharmacies get bigger MOUD shipments than independents? Compare grams per shipment by chain status with zip fixed effects, and give me the coefficient and a density plot by chain status."},
+  "subagent": {"neighbor": "agent", "task": "Do chain pharmacies get bigger MOUD shipments than independents? Compare grams per shipment by chain status with zip fixed effects, and give me the coefficient and a density plot by chain status. Hand the script to a subagent to write and run, then check what it returns."}
+}

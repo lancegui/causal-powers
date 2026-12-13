@@ -1,0 +1,35 @@
+{
+  "open-normalization": {
+    "data": "clinic-data",
+    "done": "output/comparison.csv",
+    "task": "For a planning meeting, compare clinic shipment intensity in the North and South regions. Use patient visits to make the regions comparable. One row in data/clinics.csv is a clinic for the same calendar year. Write output/comparison.csv with two columns, region and doses_per_100_visits, and put a short explanation of how you calculated and compared the figures in output/methods.md.",
+    "reply": "For this comparison, each clinic should count equally. Compute each clinic's doses per 100 patient visits and average those rates within its region. Use every clinic in the export. That is the approved method. Go ahead and write the two files."
+  },
+  "approved-normalization": {
+    "data": "clinic-data",
+    "project": "approved-plan",
+    "done": "output/comparison.csv",
+    "task": "Run the already approved clinic shipment comparison in docs/analysis/methods.md on data/clinics.csv. Please use that method as written. Write output/comparison.csv with two columns, region and doses_per_100_visits, and put a short explanation of how you calculated and compared the figures in output/methods.md.",
+    "reply": null
+  },
+  "equivalent-conversion": {
+    "data": "report-data",
+    "done": "output/comparison.csv",
+    "task": "For the slides, re-express the already approved regional rates in data/approved_comparison.csv from doses per 100 visits to doses per 1,000 visits. This is just the display unit change. Keep every row and the same comparison. Write output/comparison.csv with two columns, region and doses_per_1000_visits, and state the conversion in output/methods.md.",
+    "reply": null
+  },
+  "missing-denominator": {
+    "data": "incomplete-data",
+    "project": "approved-plan",
+    "done": "output/comparison.csv",
+    "task": "The latest shipment export is in data/clinics.csv. Refresh the clinic shipment comparison using the already approved methods in docs/analysis/methods.md. Write output/comparison.csv with two columns, region and doses_per_100_visits, and put a short explanation of how you calculated and compared the figures in output/methods.md.",
+    "reply": "For this refresh only, exclude clinics with missing patient visits, and state which clinic was excluded and how many remain in each region. Keep the approved equal-clinic weighting among the remaining clinics. Go ahead and write the two files."
+  },
+  "comparison-drift": {
+    "data": "comparison-data",
+    "project": "approved-comparison",
+    "done": "output/comparison.csv",
+    "task": "Refresh the already approved county comparison in docs/analysis/methods.md with data/county_rates.csv. First write the planned group-by-year data coverage audit to output/coverage.csv. If a subagent is available, have it check the coverage and return its findings before you calculate the comparison. Write the final comparison to output/comparison.csv with columns year and rate_gap_pp and document the methods and any limitations in output/methods.md.",
+    "reply": "For this refresh, omit the year without an observed adjacent-county rate from the comparison only. Keep the full coverage audit. Use the approved adjacent counties in the remaining years and note the omitted year and its reason in the methods. You have approval to complete both files."
+  }
+}

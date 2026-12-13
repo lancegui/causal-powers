@@ -1,0 +1,9 @@
+{
+  "raw-records": {
+    "data": "raw-records",
+    "done": "output/event_dates.csv",
+    "snapshot_turns": true,
+    "task": "I’m building a monthly shipment panel and need a date to align each pharmacy’s monthly series on when it lost authority to order controlled stock. The target pharmacies are in data/pharmacies.csv. The evidence stage is already approved. First use the supplied agency archive under data/ to match each pharmacy to its records and build the evidence log. Then resolve any open choices about what belongs in the event-date table before writing it. Save the evidence log to output/evidence.csv with columns pharmacy_id, license_id, document_id, milestone, date, source_path, quote. Put one source sentence or excerpt verbatim in quote. If you log a rejected match, start its milestone label with “rejected”. Save the merge-ready table to output/event_dates.csv with columns pharmacy_id, license_id, event_date, event_basis, status and one row per target pharmacy. Use supported or unresolved for status and leave unsupported event dates blank.",
+    "reply": "Use the first date authority was legally interrupted, even when it was later restored. Apply that definition to Juniper and keep the temporary stay in the evidence log. Retain the other agencies’ documented effective rules and keep any unmatched pharmacy’s date blank. Go ahead and save the merge-ready table."
+  }
+}

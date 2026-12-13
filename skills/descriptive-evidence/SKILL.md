@@ -28,7 +28,7 @@ Name your deliverable; it sets how hard each section below bites.
 | **Summary-statistics table** | The "Table 1" — sample, unit, weighting, by-group columns, what's in and out | Comparability choices explicit; sample and weighting stated; reconciles to source. |
 | **Exploratory trends pass** | The "what's going on here" first look, not yet paper-bound | Lighter gate on polish, not honesty: any number you *deliver* (chat answer included) gets the composition check; a surprise raises its priority, never gates it. |
 | **Adjusted associations / correlates-of table** | A regression with controls, reported in descriptive verbs | Bad-controls logic still applies (conditioning on a collider/mediator garbles even a descriptive association — see `causal-identification`); one verb from a causal claim — the firewall below holds. |
-| **Descriptive map / spatial exhibit** | A choropleth or point map — where something is concentrated | Mapped quantity is a **rate/normalized**, not a raw count that just maps population; spatial unit + color breaks stated; the join checked (see *Descriptive maps*). |
+| **Descriptive map / spatial exhibit** | A choropleth or point map — where something is concentrated | Mapped quantity separates prevalence from total burden; spatial unit and color breaks stated; join checked (see *Descriptive maps*). |
 
 This is **not** a fork into other skills — one skill at several polish levels. The fork (causal / structural / predictive) is what you route to *after* the description, if a question emerges.
 
@@ -36,19 +36,19 @@ This is **not** a fork into other skills — one skill at several polish levels.
 
 `question-framing` fires **first** (or alongside) — it pins the unit, population, decision, and joins that assemble the data. Descriptive-evidence is the **execution craft** once you know the output is a description: how to compute and present it so the fact is real. Joins get the same scrutiny any join does — hand them to `data-contracts`; a stylized fact built on a fan-out join is a fabricated fact. A fact you will publish is worth reconciling and reproducing — offer `result-verification` before it lands in a deck or paper; it runs on the user's ask. For a **map**, the split holds the same way: `question-framing` frames what each mark represents and which joins assemble it; descriptive-evidence makes it *honest* (rate-not-count, spatial unit, color breaks, the silently-dropping spatial join — see *Descriptive maps*). The write-up itself is `econ-writing`'s job; this skill produces the facts, not the prose.
 
-## Fix the comparability choices — before you plot
+## Fix the comparability choices before computing the result
 
-A handful of choices silently decide *what the fact says*. Fix each one before you plot, and annotate it at the code site with the `# why:` convention (the code-level echo of a decisions log) — "indexed to 2015 dollars" six months from now is unrecoverable from a bare number:
+Use the methods preview in `question-framing` to show which comparability rules the analysis will use. Apply already-agreed rules within their scope. Bring any unresolved choice that changes the fact's meaning into the same sign-off, even for a quick trend or plot. If a new choice emerges in execution, follow `analysis-checkpoints` before computing an output that depends on it. Record consequential choices at the code site with the `# why:` convention.
 
 1. **Denominator.** A count, a level, a rate, a share — of *what*? "Opioid deaths rose" (count) and "the death *rate* rose" (per 100k) can point opposite directions when population moves. Name the denominator and hold it fixed.
-2. **Real vs. nominal + base year.** Any dollar figure compared across time must be **deflated** to a stated base year, or the "growth" is partly inflation. State the deflator (CPI, PCE, a sector index) and the base.
-3. **Per-capita / scaling.** Compare jurisdictions, firms, or eras of different size *per unit* (per capita, per worker, per revenue dollar), or the biggest unit dominates every panel and the "fact" is just "California is large."
-4. **Weighting.** An unweighted mean of a weighted sample (survey weights, value- vs. equal-weight) answers a *different question*. Decide which population the fact is about, weight to it, and state it.
+2. **Deflation and normalization reference.** For purchasing-power comparisons, state the deflator (CPI, PCE, a sector index) and base year. For an index or standardized measure, state what supplies the reference value and whether each group uses its own or shares one.
+3. **Scaling.** Distinguish a total from a per-capita, per-worker, or other per-unit measure. Once the denominator is settled, rescaling the same rate from per 1,000 to per 100,000 is a display conversion.
+4. **Weighting.** State the weights and whose experience they represent. Survey, value, population, and equal weights can produce different answers.
 5. **Unit of observation.** What is one row — a person, a person-year, a firm, a market? The same data at two grains gives two facts; a fuzzy unit is where double-counting hides.
 6. **Window + frequency.** The sample period and frequency (monthly/quarterly/annual) change the shape; a trend that exists only because it starts in a trough or ends at a peak is an artifact of the window.
-7. **Aggregation level.** The level at which you average is exactly where composition effects live (next section) — choosing it is choosing whether you'll see them.
+7. **Aggregation and comparison.** Name the groups or baseline and how observations are combined. A ratio of totals generally differs from a mean of unit-level ratios. State the order of operations.
 
-These are the **descriptive analog of the spec** the other arms sign off, deliberately *lighter*. Decide and note them for a quick pass; for a fact you'll **report**, pin them and run the robustness check below, the way a reported effect earns its robustness battery.
+For a quick pass the preview and methods note can each be a sentence. Deliver the actual unit, denominator or reference, weights, coverage, and comparison next to the result wherever they determine its meaning. Include the robustness checks below in the approved plan for a reported stylized fact.
 
 ## The composition check — the signature discipline
 
@@ -69,7 +69,7 @@ If the surprise survives the decomposition, you may have a real fact; if it does
 
 ## A stylized fact must be robust — or it isn't stylized
 
-The word *stylized* is a promise: the fact is stable, not an artifact of one arbitrary choice. A fact you'll report has to **survive the obvious alternative versions of itself** — a different reasonable denominator, deflator, weighting, window, or cutpoint. This is the descriptive sibling of the causal robustness battery, and it's *cheap*: re-cut the same fact three sensible ways and look.
+The word *stylized* is a promise: the fact is stable, not an artifact of one arbitrary choice. A fact you'll report has to **survive the obvious alternative versions of itself** — a different reasonable denominator, deflator, weighting, window, or cutpoint. Include roughly three targeted checks in the plan. Preserve the approved primary definition and show any sensitivity alongside it.
 
 If it holds across them, say so — that robustness *is* the credibility. If it flips with the deflator, vanishes when you drop the first year, or reverses when you weight, it is **fragile, not stylized** — downgrade the claim ("over 2015–2019, per-capita, …") rather than report the fragile version as general. A stylized fact that exists in only one specification is a fished fact wearing a descriptive hat.
 
@@ -98,7 +98,7 @@ Economic data is heavy-tailed almost everywhere it matters — income, wealth, f
 
 The exhibit should make a real fact **legible at a glance**, never manufacture one — the chart and the sentence beneath it must say the same thing.
 
-- **Axis and scale honesty.** Don't truncate a y-axis to exaggerate a wiggle, and don't force a zero baseline onto an index or log scale where it misleads — state the scale you chose. Index to a base year when comparing growth across series of different levels, or the big series reads as "the trend" even when the small one grew faster. Match log vs. linear to the quantity — multiplicative growth is a straight line in logs; forcing it linear hides a constant rate as a late explosion.
+- **Axis and scale honesty.** Use an axis that shows the agreed quantity and state its scale. Avoid truncation that exaggerates a change or a zero baseline that distorts an index or log scale. An index to a common base year can make relative growth comparable across series of different levels. Include the proposed base in the methods preview when indexing defines the comparison.
 - **Don't smooth away the variation you're claiming.** A loess line through noisy data can invent a trend the scatter doesn't support — show the underlying points or the band.
 - **Dual-axis traps.** Two series on two y-axes can be made to "co-move" by choosing the scales; a co-movement that exists only because of axis choices is not a fact.
 
@@ -106,7 +106,7 @@ The exhibit should make a real fact **legible at a glance**, never manufacture o
 
 A choropleth or point map is a descriptive exhibit, so every rule above has a spatial twin — and maps fail *more* quietly than charts, because a plausible-looking map is extraordinarily convincing.
 
-- **Map a rate, almost never a raw count.** A choropleth shaded by the *number* of events is, to first order, a map of where the population is — the biggest areas light up regardless of the phenomenon. Normalize to a rate or per-capita (the **spatial denominator**) unless the raw count is genuinely the point.
+- **Choose the spatial denominator for the question.** Recommend a rate when comparing prevalence across areas and a count when the total burden is the point. Show the numerator and spatial denominator in the methods preview.
 - **The spatial unit is the aggregation level (MAUP)** — the same data binned by county, tract, or ZIP can show different, even opposite, patterns. This is the spatial face of the composition choice above: pick the unit deliberately.
 - **Color binning is the map's version of axis honesty** — quantile vs. equal-interval vs. Jenks breaks, and the bin count, change which areas read as extreme. State the scheme; don't hunt for the breaks that dramatize the story.
 - **The join is where maps silently lie — hand it to `data-contracts`.** A point-to-owner join that fans out double-plots a facility; a point-in-polygon join *drops* every feature outside all polygons with no error at all. A bad join just looks like a slightly emptier or denser map, so it earns *more* scrutiny, not less.
@@ -137,7 +137,7 @@ Reach for the simplest row that answers the question. The decomposition row is s
 
 ## Red flags — STOP
 
-- A dollar trend, count, or rate reported without fixing the **comparability choices** first — no deflation to a stated base year, a moving denominator, or an unweighted statistic from a weighted sample.
+- A dollar trend, count, or rate reported with unsettled **comparability choices** such as nominal versus real units, a changing denominator, or the weights for a survey sample.
 - An aggregate mean/rate/gap that moved or differed across groups with **no composition check** — within-vs-between never decomposed, subgroups never plotted.
 - A **mean reported for a heavy-tailed variable** with no median, no percentiles, no view of the distribution's shape.
 - A **stylized fact reported from one specification** with no check that it survives an alternative denominator, deflator, weighting, or window.
@@ -158,11 +158,11 @@ Reach for the simplest row that answers the question. The decomposition row is s
 ## The Process
 
 1. **Name the deliverable** — stylized-facts list, summary-stats table, or exploratory pass — so the rigor matches the polish; co-fire `question-framing` for unit/population/decision if not already pinned.
-2. **Fix the comparability choices before plotting** — denominator, real-vs-nominal + base year, per-capita, weighting, unit, window, aggregation level — annotated with `# why:`.
+2. **Settle the comparability choices before computing** in the methods preview. Document them in code and state the ones actually used alongside the result.
 3. **Run the composition check on anything that moves or differs** — within-vs-between (or shift-share/Oaxaca), plot the subgroups, rule out selection-into-sample. The signature step; do it before you believe a surprising number.
 4. **Show the distribution, not just the center** — median + percentiles + shape for anything heavy-tailed; log scale where multiplicative.
-5. **For a fact you'll report, prove it's robust** — re-cut it three reasonable ways; report the robustness as credibility, or downgrade the claim to the range where it holds.
-6. **Visualize honestly** — faithful axes/scales, index for growth comparisons, don't smooth or zoom away the variation you're claiming. **For a map**, shade a rate not a count, choose the unit and color breaks deliberately, hand the join to `data-contracts`.
+5. **For a fact you'll report, check its robustness** using the approved alternative cuts. State any sensitivity or narrow the claim to the range where it holds.
+6. **Visualize honestly** — use faithful axes and scales, and preserve the variation you're claiming. **For a map**, use the agreed metric and spatial unit, state the color breaks, and hand the join to `data-contracts`.
 7. **Keep the verbs descriptive** — "rose alongside," not "raised." Route an emerged question to the fork as *motivated*; offer `result-verification` on a fact you're about to ship (the user's call).
 
 ## The bottom line

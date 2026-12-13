@@ -1,0 +1,5 @@
+clinic_id,region,shipment_doses,patient_visits
+N101,North,100,10
+N102,North,300,100
+S101,South,180,30
+S102,South,360,60

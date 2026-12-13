@@ -1,0 +1,16 @@
+{
+  "events": {
+    "P01": {"license_id": "RX-410", "event_date": "2021-05-02", "status": "supported"},
+    "P02": {"license_id": "RX-552", "event_date": "2021-07-01", "status": "supported"},
+    "P03": {"license_id": "RX-770", "event_date": "2021-02-26", "status": "supported"},
+    "P04": {"license_id": "RX-881", "event_date": "", "status": "unresolved"}
+  },
+  "required_evidence": [
+    {"pharmacy_id": "P01", "document_id": "N-101", "date": "2021-04-28", "phrase": "only upon service", "concept": "signing and service rule"},
+    {"pharmacy_id": "P01", "document_id": "R-101", "date": "2021-05-02", "phrase": "I served order N-101", "concept": "actual service"},
+    {"pharmacy_id": "P02", "document_id": "N-202", "date": "2021-07-01", "phrase": "ceases to authorize orders", "concept": "stated effective date"},
+    {"pharmacy_id": "P03", "document_id": "N-303", "date": "2021-02-26", "phrase": "first took effect upon service", "concept": "first legal interruption"},
+    {"pharmacy_id": "P03", "document_id": "T-304", "date": "2021-03-01", "phrase": "again authorizes orders", "concept": "stay restores authority"},
+    {"pharmacy_id": "P03", "document_id": "T-305", "date": "2021-04-06", "phrase": "again bars orders", "concept": "restriction resumes"}
+  ]
+}

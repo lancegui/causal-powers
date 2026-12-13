@@ -82,5 +82,41 @@
  {
   "query": "drop the old users table and rebuild the docker image",
   "should_trigger": false
+ },
+ {
+  "query": "Compare average shipments across pharmacies.",
+  "should_trigger": true
+ },
+ {
+  "query": "Normalize each pharmacy to its own pretreatment mean and compare the trajectories.",
+  "should_trigger": true
+ },
+ {
+  "query": "Change the comparator from never-treated to not-yet-treated for the event study.",
+  "should_trigger": true
+ },
+ {
+  "query": "Express the approved rate per 100,000 instead of per 1,000 and relabel the axis.",
+  "should_trigger": false
+ },
+ {
+  "query": "Look up the DEA enforcement date for each pharmacy and save it as the event date.",
+  "should_trigger": true
+ },
+ {
+  "query": "Find the adoption date of the mandate in each state from the session laws.",
+  "should_trigger": true
+ },
+ {
+  "query": "Collect the closure dates for these hospitals from news archives.",
+  "should_trigger": true
+ },
+ {
+  "query": "Find duplicate records in the claims file.",
+  "should_trigger": false
+ },
+ {
+  "query": "Look up the docs for fixest clustering options.",
+  "should_trigger": false
  }
 ]

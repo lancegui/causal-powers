@@ -1,6 +1,6 @@
 ---
 name: analysis-checkpoints
-description: Use throughout the EXECUTION of any analysis — while running, debugging, modeling, or cleaning data — to decide which decisions you may make on your own and which you must STOP and bring to the user first. Forces a human-in-the-loop checkpoint before any consequential analytical choice — changing the research design, estimand, or identification strategy; deviating from the framed question or pre-analysis plan; dropping/filtering/winsorizing data or changing the sample; choosing between materially different specifications; redefining a metric; or changing any number the user has already seen. Use this whenever you catch yourself about to "just fix it", "upgrade the design", "drop the outliers", or otherwise decide something on the user's behalf — especially mid-debugging, where design changes get smuggled in as bug fixes.
+description: Use before and throughout an analysis to decide which choices need user approval and which you can apply and disclose. Stop before using a new or changed choice that affects the design, estimand, sample, specification, or metric. This includes open choices about normalization, denominators, weights, comparison groups, reference periods, or missing-data rules when they change what the result measures. Reuse applicable approved rules and perform equivalent mechanical operations autonomously. Also use when debugging, changing a reported number, or considering a deviation from the framing brief or pre-analysis plan.
 ---
 
 # Analysis Checkpoints
@@ -15,7 +15,13 @@ This is the execution-time form of "Think Before Coding": don't decide silently,
 
 ## The line: your call vs. the user's call
 
-The test is simple — **does this change what is being estimated, on what data, or a number the user has already seen?** If yes, it's the user's call. Run this one question on *every* decision you're about to make; the two lists below are just worked examples of "yes" (STOP) and "no" (proceed and report). Two sanctioned stops sit *outside* the test: the execution-mode choice (inline vs subagents) and discretionary-robustness selection — they stop because the plan assigns them to the user, not because they change what's estimated.
+Start from the current request and the applicable approved project rule. **Could two reasonable choices change who counts, how much they count, what is compared, or what the result can support?** Check the calculation you will actually run. An unresolved choice can be consequential on the first run, even before a previous spec or number exists. A meaningful change in interpretation is enough, even if both choices happen to produce similar numbers. A difference in numerical scale alone is insufficient.
+
+- **Open or changed consequential choice:** bundle known choices into the initial methods preview. If one emerges mid-run, pause the affected branch before the choice is used to build analysis data, compute a result, or write a deliverable. Scope the impact with allowed diagnostics such as checking units, source definitions, group coverage, and denominators. Honor any pre-outcome restrictions. Unaffected work within the approved plan can continue.
+- **Settled choice:** apply the explicit user instruction or applicable standing rule without re-asking. Cite the instruction or record in the plan or methods. Check that the rule covers this population, period, and deliverable before reusing it. If the instructions conflict or the rule no longer fits, surface the choice again.
+- **Equivalent implementation:** proceed and label the actual units or method as needed. For example, expressing the same rate per 100,000 instead of per 1,000 preserves the denominator and comparison. Replacing a pooled per-patient rate with an equal-weight average of site rates changes whose experience the number represents and requires approval if open.
+
+The existing checkpoints for execution mode and discretionary robustness also apply when the plan leaves them open. Confirm known gates together.
 
 ### Decisions that REQUIRE a checkpoint — STOP and ask
 - **Design / identification strategy.** Switching estimators or designs (near-vs-far DiD → triple-difference, OLS → IV, adding/removing a fixed effect that changes identification, changing the comparison group). This is the most commonly smuggled-in change.
@@ -24,8 +30,9 @@ The test is simple — **does this change what is being estimated, on what data,
 - **The estimand.** ATE vs. ATT vs. LATE, the population, the time window.
 - **The sample.** Dropping rows, filtering, winsorizing, trimming, excluding outliers, changing inclusion/exclusion rules, restricting to a subsample — and the additive direction too: **adding to, re-pulling, or substituting the data source/vintage**, and **selecting among optimizer runs / seeds / starting values** for the reported estimate.
 - **Materially different specifications or models** where there's a real tradeoff (functional form, control set, clustering level, missing-data handling, imputation).
-- **Metric definition / units / grain.** Redefining the numerator or denominator, changing the unit of observation.
+- **Metric construction and comparison.** Choosing or redefining the numerator, denominator, observation unit, aggregation order, normalization reference, weights, comparison group, or baseline when it changes the result's meaning. In particular, check that an inherited field measures the intended concept before it anchors a comparison.
 - **The scope of the robustness suite.** Don't fan out an exhaustive menu of checks. Propose the ~3 that probe the main threat, with rationales, and get approval before running — robustness is an argument, not an inventory (`executing-analysis-plans`).
+- **A looked-up fact with several candidates in the source.** The user asks for "the enforcement date" and the order gives a date issued, a date served, a date signed, a date published, and a date effective. Each is a correct date; which one fills the field is the user's choice, and a different pick moves the event by months or years. Before writing the field anywhere: list the candidates with the sentence each comes from, recommend one, ask once for a rule that covers every unit, and wait. Then save one column and record which concept it holds. Writing your own pick with a caveat in chat, or saving every candidate as its own column in place of asking, both skip the checkpoint. If the request already names the concept, apply it and ask only where the source leaves that concept open. When you delegate the lookup, the brief asks for the candidates back; it does not define the concept on the user's behalf.
 - **Any reported or actionable number the user has seen** — a result, headline total, or anything in a deliverable — that your change would move. (Echoed intermediates — row counts, quick chat diagnostics — don't stop the work: apply the change and report the old → new delta inline.)
 
 ### Decisions you may make autonomously — note it, don't ask
@@ -36,13 +43,13 @@ The dividing question between a fix and a redesign: *"Am I restoring the analysi
 
 ## How to run a checkpoint
 
-When you hit one, stop and present — don't implement past it:
+When you hit one, stop the affected work and present it before using the disputed rule:
 
 1. **Name the decision** plainly: "This is a change to the identification strategy."
 2. **Show the evidence** that surfaced it: the diagnostic, the number, the failed check.
 3. **Lay out the options** — at least two — each with its tradeoff and what it would change about the result.
 4. **Give your recommendation and why** — you're not abdicating judgment, you're surfacing it for approval.
-5. **WAIT.** Do not write the redesign, drop the rows, or re-estimate until the user chooses. Implementing "so it's ready for them to see" is the exact failure mode.
+5. **WAIT.** Keep the unresolved choice out of analysis inputs, executable specifications, and results until the user chooses. A draft methods preview can contain alternatives. A result already computed under an unapproved choice calls for disclosure and correction, even if the final message asks for approval.
 
 **Bundle the asks, never the decisions:** gates known at the same moment go in **one approval message** (framing + PAP + Phase-1 roadmap + execution mode), each named separately so the user can approve or redirect each. PAP sign-off covers the Phase-1 roadmap when the PAP already specifies the build steps.
 
@@ -57,7 +64,7 @@ Five skills each write a planning document before their most expensive machinery
 1. **Write it to a file, not the chat.** A plan that lives only in conversation is a suggestion you can quietly revise later. Persist it in the project (`docs/analysis/...`) via `analysis-state-management` so it survives `/clear` and compaction.
 2. **Get the user's explicit sign-off before the next load-bearing step** — before touching outcome data, before building estimation machinery, before fitting, before executing. A plan the requester never confirmed is one you guessed.
 3. **The document is living, not frozen — but a load-bearing edit is still the user's call.** Refining as you learn is expected. A load-bearing change — the estimand, the design, the sample, the label, the model form — is a deviation, not a touch-up: it routes through *this* gate like any other consequential change, never a quiet rewrite of the doc to match where the work drifted.
-4. **Entering mid-pipeline waives nothing.** "Just run the regression / fit the model / estimate this" mid-stream almost never means a document already exists — usually none was written. Reconstruct it from context in a few lines, confirm it with the user, *then* do the step asked for. "They already told me to do X" names the task, not the sign-off.
+4. **Entering mid-pipeline waives nothing.** Look for an applicable approved plan first and use it if it covers the task. If approval is missing, reconstruct the plan in a few lines and get outstanding sign-off before the affected work. A bare request to run the regression supplies the task, while the agreed plan supplies the method.
 
 Each of the five skills states only what its document IS — its required fields and when it fires; this is the mechanics underneath all five, so it isn't restated five times.
 

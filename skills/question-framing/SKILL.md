@@ -48,16 +48,26 @@ The brief above pins *what* you're measuring. For general/exploratory work — n
 
 This combined artifact **is** the everyday analysis plan `executing-analysis-plans` expects — on the general branch there's no separate PAP or model card, so this (brief + data/approach/deliverable) is where the plan gets locked and signed off.
 
+### Show the methods before the run
+
+Put a short methods preview in the existing brief or design plan and show it when seeking sign-off. Keep it concrete enough for the user to tell what one number represents:
+
+- **Unit and coverage** — what an observation represents, who or what can enter the analysis, which periods are covered, and how missing records affect inclusion.
+- **Construction and aggregation** — the actual calculation, including any denominator, normalization reference, weights, or order of aggregation that determines the quantity. For example, total shipments divided by total patients weights pharmacies by their patient counts. Averaging pharmacy-level shipments per patient gives each pharmacy equal weight.
+- **Comparison** — the groups, baseline period, or reference category being compared, when applicable. State whether the result is a level, change, ratio, or adjusted comparison when that affects interpretation.
+
+Carry forward a rule explicitly requested for this task or previously approved for this scope when it fits the stated goal and the available data. Name the rule in the preview and point to where it was established. For open choices that could change the population, quantity, comparison, or interpretation, show the alternatives and recommend one with a reason. Treat a conflict between the requested calculation and the stated goal as an open choice. Bundle the choices into the existing sign-off before any dependent computation. When an approved plan already covers this run, show the applicable methods and proceed without another approval. Handle equivalent implementation choices under `analysis-checkpoints`.
+
 ### When the deliverable is a visualization (map, figure, dashboard)
 
-A map, chart, or dashboard is a deliverable *built from data*, so it enters here — on the everyday-plan branch — exactly like a number does: don't open a plotting library before you've framed it. The same brief applies; it just reads differently:
+A map, chart, or dashboard built from data uses the same brief as a numerical result. Reuse an applicable approved plan and get any outstanding sign-off before building the figure. Cover the following:
 
 - **Unit — what does each mark represent?** One facility? a facility-year? a jurisdiction polygon? Get this wrong and the same entity plots two or three times, or a panel collapses to one dot.
 - **Encoding — what does each mark *say*?** Color, size, popup fields, layers — the visualization's "metric." Define it as exactly as you'd define a numerator/denominator: "marker = one treatment facility, colored by acquiring PE firm, popup = acquisition date + services."
 - **Data sources and the joins that assemble them — this is where maps silently lie.** A fan-out join double-plots a facility; a spatial point-in-polygon join *drops* everything outside every polygon without raising a thing. Name each source, join key, and expected cardinality now, and hand the joins to `data-contracts` — a visualization earns *more* join scrutiny than a table, since a bad join just looks like a plausible map.
 - **The decision the artifact informs** — a referee exhibit, a data-validation eyeball, a board slide — changes what it must show and how polished it must be.
 
-Write this into `docs/analysis/` via `analysis-state-management` and get sign-off before building, exactly as for a numeric deliverable. "It's just a quick plot" is how an un-framed, mis-joined figure ends up in a paper.
+Include these details in the existing plan under `docs/analysis/`, as for a numeric deliverable.
 
 ## Form your economic prior — before the data
 
@@ -69,7 +79,7 @@ An economist doesn't approach a result as a blank slate; they arrive with a pred
 
 Then name **what result would surprise you** — a surprising estimate is a fork (genuine finding vs. bug), and you decide *in advance* which lens you'll reach for, instead of rationalizing whatever number appears. A prior set after seeing the estimate isn't a prior.
 
-**Persist the brief, then get sign-off before loading data.** Invoke `analysis-state-management` and write the brief — metric/estimand, population, unit, decision, the confirmatory/structural determination, your prior — into `docs/analysis/` as Phase 0 (create `docs/analysis/index.yaml` if absent). On the general/exploratory branch this is the *only* approval gate, so sign-off must cover the data sources, approach/spec, and deliverable too, not just the metric — or `executing-analysis-plans` inherits a plan that never said what to build. (Write → sign-off → mid-pipeline-reconstruct mechanics are `analysis-checkpoints`'s; this is framing's instance.)
+**Persist the brief, then get any outstanding sign-off before loading data.** Invoke `analysis-state-management` and write the brief and methods preview into `docs/analysis/` as Phase 0 (create `docs/analysis/index.yaml` if absent). For general or exploratory work, use the same up-front sign-off for the data sources, approach, and deliverable. Route consequential changes discovered later to `analysis-checkpoints`.
 
 ## Watch for the silent reframe
 
@@ -101,8 +111,8 @@ When the request is genuinely ambiguous, **state your assumption explicitly and 
 
 ## The Process
 
-1. **Pin the brief** — estimand/metric, population, unit, decision, what-would-flip-it, and your economic prior. For general/exploratory work, extend it with the data/approach/deliverable plan above.
-2. **Re-confirm with the user before loading data** — a framing never signed off on is one you guessed, and this gate is mandatory, not rhetorical.
+1. **Pin the brief and show the methods preview** — exact metric, population, unit, decision, what would change it, and your economic prior. For general/exploratory work, extend it with the data/approach/deliverable plan above.
+2. **Get any outstanding sign-off before loading data** — carry forward decisions already approved for the same scope.
 3. **Route to exactly one next step** (per the routing above), and *invoke that skill* — don't end at "here's the brief":
    - confirmatory → **`pre-analysis-plan`** (lock before outcomes);
    - counterfactual outside the data → **`structural-estimation`** (model card);

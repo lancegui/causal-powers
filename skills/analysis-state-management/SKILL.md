@@ -79,6 +79,15 @@ decisions:
     supersedes: []
 ```
 
+For a standing analytical rule reused across runs, record the exact method and
+its scope in `decision`. In `basis`, point to the applicable user-approved
+brief, PAP, or identifiable user instruction. A proposed rule can be recorded
+as open in the plan or blocker and becomes reusable only after explicit user
+agreement. Put the applicable source in `read_for_current_task` so a resumed
+session or delegate can find it without reconstructing chat history. Cite the
+same source when reusing the rule and reopen it if the task falls outside its
+scope.
+
 `artifact_registry.yaml` maps truth to files, unchanged from v1:
 
 ```yaml
@@ -210,6 +219,10 @@ Pre-approval writing is the normal path, not an exception:
    and do not require re-approval.
 5. After approval, execution agents work inside the approved `topology.nodes`
    and update index, runs, artifacts, decisions, and handoffs as they complete.
+   Keep the methods preview in the approved plan. The run record or result
+   methods note can link its exact rules and describe what was actually
+   implemented. An unresolved choice belongs in the current blockers or
+   handoff, with the affected work paused.
 
 ## Migrating Old Plans
 

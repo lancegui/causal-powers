@@ -10,3 +10,7 @@ docs/specs/
 # skill-creator eval workspaces (dev scratch: eval runs, synthetic data, viewer/loop logs)
 skills/*-workspace/
 __pycache__/
+.pi/context/
+
+# field-eval raw run transcripts (large; regenerate with scripts/run-field-eval.py)
+evals/field/runs/

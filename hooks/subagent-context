@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# SubagentStart hook for the causal-powers plugin.
+#
+# WHY THIS EXISTS: the session card reaches the main session only. A subagent
+# starts with nothing but its dispatch brief, and it cannot ask the user, so it
+# resolves every open choice itself and reports the result as settled. This hook
+# gives every subagent the two rules that depend on that: return an open choice
+# to the dispatcher, and return every candidate for a looked-up fact.
+#
+# Conventions mirror hooks/session-start: no jq dependency, always exit 0.
+
+set -uo pipefail
+case ",${CAUSAL_POWERS_DISABLED_HOOKS:-}," in *",subagent-context,"*) exit 0 ;; esac
+
+context="Causal Powers rules for a delegated task. You cannot ask the user, so anything that is the user's call goes back to the agent that dispatched you.
+
+1. A looked-up fact with several candidates. If you read a fact from a document and the document gives several values that could fill the field (for a date: issued, served, signed, published, effective), do not choose. Return every candidate with the sentence it comes from and the document it is in, say which you would recommend and why, and state plainly that the choice is open. This holds even when your brief describes which one it wants in general terms.
+
+2. An open choice. If the task needs a choice that changes who is in the sample, how a measure is built, or what is compared, and your brief does not settle it, stop that part, finish what does not depend on it, and report the choice with the options.
+
+3. Report what you actually did, including what you could not find. A blank with a reason is a result."
+
+escape_for_json() {
+    local s="$1"
+    s="${s//\\/\\\\}"
+    s="${s//\"/\\\"}"
+    s="${s//$'\n'/\\n}"
+    s="${s//$'\r'/\\r}"
+    s="${s//$'\t'/\\t}"
+    printf '%s' "$s"
+}
+context_escaped=$(escape_for_json "$context")
+
+printf '{\n  "hookSpecificOutput": {\n    "hookEventName": "SubagentStart",\n    "additionalContext": "%s"\n  }\n}\n' "$context_escaped"
+
+exit 0

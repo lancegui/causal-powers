@@ -9,12 +9,14 @@ A skill invoked earlier does **not** stay satisfied — every new analytical ask
 
 ## Never change the goal behind the user's back
 
-Loop autonomously toward the *agreed* goal, but changing the design, estimand, sample, specification, or a metric — or deviating from the framed question / PAP — is the **user's** call: STOP, surface options + your recommendation, wait (`analysis-checkpoints`). Includes **dropping/winsorizing/filtering that changes the sample**, **which discretionary robustness checks to run** (a design's mandatory diagnostic battery runs without asking), and a bug-fix that **moves a number the user has already seen** (the classic smuggle). No user reachable (batch/cron)? Stop at the last validated state — never resolve it silently.
+Loop autonomously within the agreed design. **Before using an open choice** that changes who counts, their weight, the comparison, or the result's meaning, surface options and a recommendation, then wait (`analysis-checkpoints`). This covers the initial choice and later changes to sample, spec, or metric. Reuse applicable approved rules. Do equivalent conversions without asking. Get approval for discretionary robustness and fixes that move a seen result. In batch/cron, stop affected work at the last validated state.
+
+**A looked-up fact with several candidates is the user's choice.** If the source gives several values for the field asked for (a date issued / served / effective / published), list them with their source sentences and ask before writing it; then save one. A subagent returns the candidates, it never picks.
 
 ## Always a written plan — at two altitudes
 
 Get agreement before executing — don't carry the plan in your head — at whatever altitude the task sits:
-- **Study altitude** (an estimand/design decision): write the framing brief (`question-framing`), the PAP for confirmatory work (`pre-analysis-plan`), or the structural **model card** (`structural-estimation`) — and get sign-off.
+- **Study altitude:** get sign-off on the brief, PAP, or structural model card. Include a short **methods preview** covering the observation unit, sample, outcome construction (denominator, normalization, weights), and comparator or baseline. Bundle open choices. Report actual methods with the result.
 - **Task altitude** (the rung most often skipped): a multi-step chunk with no estimand decision — *merge these messy sources, build this figure* — still gets a **short numbered roadmap, agreed first**, not a dive. Agree once, loop within it; re-stop only if a step becomes a design/sample/spec change.
 
 Threshold for both: *more than a couple of steps, or it touches sample/spec/design* → plan; a trivial one-liner you just do. **Wherever you're dropped in** mid-stream, reconstruct and confirm the plan first — an approved study design does **not** waive the task roadmap. Once approved, an approved topology **is** fan-out consent (map it, don't re-ask; else offer fan-out, user's call). Durable state lives in **`docs/analysis/index.yaml`** plus small phase/decision/artifact YAML (Phase 1 = `data-preparation`), disk-as-RAM so a clean session resumes without rereading a giant plan.

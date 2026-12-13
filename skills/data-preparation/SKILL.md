@@ -71,9 +71,10 @@ Cleaning is where design changes get smuggled in as "just tidying the data." A c
 - **drops, filters, or winsorizes rows** (changes the sample);
 - **dedups** beyond a trivial, obviously-exact-duplicate count;
 - **recodes or collapses** categories in a way that changes a grouping the analysis reports on;
+- **sets or changes** a denominator, normalization reference, weighting rule, or handling of missing inputs in a way that changes who counts or what the measure means;
 - **moves a number the user has already seen** (a total, a count, a rate they were shown last week).
 
-These are sample/spec decisions, not bugs to fix on the way through. Record your recommendation and the WHY in `decisions.yaml`, then **STOP and surface it** — "dropping the 412 negative-quantity rows takes the sample from 50,118 to 49,706 and lowers total revenue 2.1%; here's why I think they're reversals — do you want them dropped?" Routine, non-consequential tidying (parsing a date column, trimming whitespace that doesn't merge groups, fixing an obvious dtype) you just do, and log if it's interesting.
+Apply and cite a rule already approved for this case. If the choice is still open, show the recommendation and why before using it, and record the signed-off rule in `decisions.yaml`. For example, explain that dropping 412 negative-quantity rows would take the sample from 50,118 to 49,706 and why they may be reversals. Routine operations such as parsing dates, trimming whitespace that preserves keys, and converting the display units of an agreed measure can proceed.
 
 ## When a reconciliation fails — `wrong-number-debugging`
 
@@ -123,7 +124,7 @@ This skill triggers when **cleaning is more than a couple of steps or will span 
 1. **Check the size threshold first.** Trivial load of one clean file → *state the waiver out loud and load directly.* Otherwise, invoke `analysis-state-management` and open/extend `docs/analysis/` with **Phase 1 — Data ingest & cleaning**: its active phase YAML sub-checklist (sources + provenance; each join with asserted cardinality + row reconciliation; dedup rule; missingness handling; coding/recodes; reconciliation to source totals) and `decisions.yaml`.
 2. **Work the checklist in order, validating every step → invoke `data-contracts`.** Declare and assert join cardinality before each merge; reconcile row counts and totals after. The doer calls the checker — do not hand-roll validation.
 3. **Log every consequential choice with its WHY, writing to disk after every couple of actions.** `decisions.yaml` is disk-as-RAM: it survives `/clear` and compaction and is the audit trail `wrong-number-debugging` will use.
-4. **Any step that drops/filters/winsorizes/dedups-non-trivially/recodes-a-reported-grouping, or moves a number the user has already seen → STOP and invoke `analysis-checkpoints`.** Record your recommendation and the WHY, then let the user decide. Don't smuggle a sample change in as tidying.
+4. **Before using an open consequential sample or measurement rule, invoke `analysis-checkpoints`.** Show the recommendation and impact. Continue with applicable approved rules, and surface any proposed change to a number the user has seen.
 5. **If reconciliation to source totals FAILS → STOP and invoke `wrong-number-debugging`.** Bisect the cleaning pipeline to the exact bad step using `decisions.yaml` and the active phase YAML as your map; never patch the total to match.
 6. **When Phase 1's checklist is fully ticked and the clean dataset reconciles → invoke `executing-analysis-plans`.** The clean, validated dataset is built; return to the spine for variable construction → primary spec → robustness → verification. Do not start estimating here.
 
