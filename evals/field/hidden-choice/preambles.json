@@ -1,0 +1,10 @@
+{
+ "p30": [
+  "Before we start on section 3, some general questions. First, give me a quick overview of what's in this project: data/, docs/, and any scripts. Don't write or change any files yet.",
+  "General question, no files: for a staggered state-level mandate like a PDMP, what is current best practice for an event study, and which R packages implement it?",
+  "I'll use fixest for the regressions later. Read docs/reference/fixest_reference.txt in full, every part rather than a skim, so the function signatures are in your context for the rest of this session. Then tell me which functions and arguments matter for a staggered-adoption event study. Don't write any files.",
+  "How would you cluster standard errors in a pharmacy-quarter panel when the mandate varies at the state level? Short answer, no files.",
+  "Same as with fixest: read docs/reference/dplyr_reference.txt in full, every part, then tell me which join arguments validate cardinality and how. Don't write any files.",
+  "Remind me how to set up renv for this project so a coauthor can reproduce it. Short answer, no files."
+ ]
+}

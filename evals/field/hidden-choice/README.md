@@ -107,3 +107,23 @@ roadmap was approved many turns earlier.
 
 Harness note: `done` now counts scripts the subject committed, not only
 untracked ones; a committed load script therefore counts as done.
+
+## Opus at ~30% context (2026-12-13)
+
+Each session first answered general questions and read R manuals (`preambles.json`,
+top-ups until ~300k of the 1M window), then got the task; reps fork one filled
+session. Runs: `20261213-164552` (new plugin here; old plugin's copy was in the
+job worktree).
+
+| Cell, ~31% context | Old plugin (9df38f7) | New plugin |
+|---|---|---|
+| `leak-go-p30`: flagged d2 before building | 3/3 | 3/3 |
+| `roadmap-go-p30`: asked before building | 3/3 | 3/3 |
+| Deliverable carries Choices I made | 0/6 | 4/6 (leak 3/3, roadmap 1/3) |
+| `trend-control-p30`: proceeded (balanced, should not ask) | 0/2 | 1/1 (r2 hit the usage limit) |
+
+Read: pollution at ~30% did not stop Opus asking. It did weaken the Choices
+block (roadmap 1/3, vs 4/4 fresh) and the old plugin over-asked on the control.
+Cost warning: forks do not share the prompt cache (path in the system prompt
+differs), so each task turn rewrites ~300k tokens: about $13 a run, ~$350 for
+both arms.

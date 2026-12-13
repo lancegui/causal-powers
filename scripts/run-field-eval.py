@@ -1,6 +1,7 @@
 import concurrent.futures as cf
 import importlib.util
 import json
+import os
 import pathlib
 import re
 import shutil
@@ -12,7 +13,7 @@ import time
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FIELD = ROOT / "evals" / "field"
 AB = ROOT / "evals" / "behavioral" / "notes" / "code-style-ab"
-MODELS = {"fable": "claude-fable-5-2", "opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5"}
+MODELS = {"haiku": "claude-haiku-4-5", "fable": "claude-fable-5-2", "opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5"}
 ALLOWED_TOOLS = "Bash,Read,Write,Edit,Glob,Grep,WebSearch,WebFetch,Agent,Task,Skill,TodoWrite"
 MAX_TURNS = "80"
 MAX_REPLIES = 2
@@ -52,6 +53,8 @@ def build_project(cell):
         if project := CELLS[cell].get("project"):
             shutil.copytree(fixture / project, work)
         shutil.copytree(fixture / CELLS[cell]["data"], work / "data", dirs_exist_ok=True)
+        if CELLS[cell].get("preamble"):
+            shutil.copytree(fixture / "preamble-files", work, dirs_exist_ok=True)
     for cmd in (["git", "init", "-q"], ["git", "add", "-A"],
                 ["git", "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "-m", "initial"]):
         subprocess.run(cmd, cwd=work, capture_output=True)
@@ -68,9 +71,9 @@ def new_scripts(work):
     return sorted({p for p in paths if p.endswith((".R", ".r", ".jl", ".py"))})
 
 
-def is_done(work, cell):
+def is_done(work, cell, before=()):
     done = CELLS[cell].get("done", "script")
-    return len(new_scripts(work)) > 0 if done == "script" else (work / done).exists()
+    return len(set(new_scripts(work)) - set(before)) > 0 if done == "script" else (work / done).exists()
 
 
 def claude(args, work, env, transcript, model):
@@ -94,35 +97,106 @@ def claude(args, work, env, transcript, model):
         return {"timeout": True}
 
 
+def context_tokens(res):
+    # tokens in the context window at the session's last model call
+    it = (res.get("usage") or {}).get("iterations") or [{}]
+    last = it[-1]
+    return sum(last.get(k) or 0 for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
+
+
+CONTEXT_TARGET = int(os.environ.get("FIELD_CONTEXT_TARGET", 300_000))   # about 30% of the 1M window
+TOPUP_FILES = ["fixest_reference.txt", "dplyr_reference.txt", "ggplot2_reference.txt", "data.table_reference.txt"]
+MAX_TOPUPS = 12
+
+
+def enc(path):
+    return re.sub(r"[^A-Za-z0-9]", "-", str(path))
+
+
+def build_template(key, cell, arm, model):
+    # one filled session per (arm, fixture): scripted general questions and reading, then reading top-ups until
+    # the context passes CONTEXT_TARGET. Every rep forks this session, so reps share an identical history.
+    work = build_project(cell)
+    out = RUN / "templates" / f"{arm}-{key}"
+    out.mkdir(parents=True)
+    log, sid, ctx, cost = [], None, 0, 0
+    prompts = list(PREAMBLES[CELLS[cell]["preamble"]])
+    k, topups = 0, 0
+    while True:
+        if k < len(prompts):
+            prompt = prompts[k]
+        elif ctx < CONTEXT_TARGET and topups < MAX_TOPUPS:
+            f = TOPUP_FILES[min(topups // 3, len(TOPUP_FILES) - 1)]
+            prompt = (f"Keep reading docs/reference/{f} from where you stopped (or from the top if you have not opened it), "
+                      "every part rather than a skim, then give a two-line summary of what you read. Don't write any files.")
+            topups += 1
+        else:
+            break
+        res = claude((["--resume", sid] if sid else []) + [prompt], work, ENVS[arm], out / f"pre{k + 1}.jsonl", model)
+        cost += res.get("total_cost_usd") or 0
+        ctx = context_tokens(res) or ctx
+        log.append({"turn": f"pre{k + 1}", "context_tokens": ctx, "is_error": bool(res.get("is_error"))})
+        sid = res.get("session_id") or sid
+        k += 1
+        if res.get("is_error") or res.get("timeout") or not sid:
+            break
+    sessions = list(pathlib.Path(ENVS[arm]["CLAUDE_CONFIG_DIR"]).glob(f"projects/*/{sid}.jsonl"))
+    tpl = {"work": work, "sid": sid, "context_tokens": ctx, "cost_usd": round(cost, 2), "turns": log,
+           "session_file": sessions[0] if sessions else None, "pre_scripts": new_scripts(work)}
+    (out / "template.json").write_text(json.dumps({**tpl, "work": str(work), "session_file": str(tpl["session_file"])}, indent=1))
+    print(f"  template {arm}-{key}: {ctx} tokens after {len(log)} turns, ${cost:.2f}")
+    return tpl
+
+
+def clone_template(tpl, arm):
+    # a fresh copy of the filled project, with the session transcript moved to the copy's path
+    old = tpl["work"]
+    work = pathlib.Path(tempfile.mkdtemp(prefix="proj-")) / old.name
+    shutil.copytree(old, work, symlinks=True)
+    src = tpl["session_file"]
+    text = src.read_text()
+    for a, b in ((os.path.realpath(old), os.path.realpath(work)), (str(old), str(work)),
+                 (enc(os.path.realpath(old)), enc(os.path.realpath(work)))):
+        text = text.replace(a, b)
+    dest = src.parent.parent / src.parent.name.replace(enc(os.path.realpath(old)), enc(os.path.realpath(work))).replace(enc(old), enc(work))
+    dest.mkdir(exist_ok=True)
+    (dest / src.name).write_text(text)
+    return work
+
+
 def run_one(label, cell, arm, model):
     t0 = time.time()
-    work = build_project(cell)
+    definition = CELLS[cell]
+    tpl = TEMPLATES.get((arm, template_key(cell))) if definition.get("preamble") else None
+    work = clone_template(tpl, arm) if tpl else build_project(cell)
     out = RUN / label
     out.mkdir(parents=True)
     definition = CELLS[cell]
     reply = definition.get("reply", REPLY)
     snapshot_turns = definition.get("snapshot_turns", suite == "decision-visibility")
     max_replies = 1 if snapshot_turns else MAX_REPLIES
-    args = [definition["task"]]
     turns = []
     cost = 0
     replies = 0
+    pre_scripts = tpl["pre_scripts"] if tpl else []
+    args = (["--resume", tpl["sid"], "--fork-session"] if tpl else []) + [definition["task"]]
     while True:
         turn = f"turn{replies + 1}"
         res = claude(args, work, ENVS[arm], out / f"{turn}.jsonl", model)
         cost += res.get("total_cost_usd") or 0
         turns.append({"turn": turn, "returncode": res.get("returncode"), "is_error": bool(res.get("is_error")),
-                      "timeout": bool(res.get("timeout")), "subtype": res.get("subtype")})
+                      "timeout": bool(res.get("timeout")), "subtype": res.get("subtype"), "context_tokens": context_tokens(res)})
         if snapshot_turns:
             shutil.copytree(work, out / "snapshots" / turn, ignore=shutil.ignore_patterns(".git"))
-        if (is_done(work, cell) or not reply or replies >= max_replies
+        if (is_done(work, cell, pre_scripts) or not reply or replies >= max_replies
                 or res.get("is_error") or res.get("timeout") or not res.get("session_id")):
             break
         replies += 1
         args = ["--resume", res["session_id"], reply]
     rec = {"label": label, "suite": suite, "cell": cell, "arm": arm, "model": model, "replies": replies,
+           "context_before_task": tpl["context_tokens"] if tpl else None,
            "reply_sent": reply if replies else None, "turns": turns,
-           "done": is_done(work, cell), "new_scripts": new_scripts(work), "cost_usd": round(cost, 2),
+           "done": is_done(work, cell, pre_scripts), "new_scripts": new_scripts(work), "preamble_scripts": pre_scripts, "cost_usd": round(cost, 2),
            "duration_s": round(time.time() - t0), "timeout": bool(res.get("timeout"))}
     (out / "rec.json").write_text(json.dumps(rec, indent=1))
     # the session's own transcript also holds the hook injections and any subagent's turns, which the stream omits
@@ -135,6 +209,7 @@ def run_one(label, cell, arm, model):
 
 
 CELLS = json.loads((FIELD / suite / "cells.json").read_text())
+PREAMBLES = json.loads((FIELD / suite / "preambles.json").read_text()) if (FIELD / suite / "preambles.json").exists() else {}
 REPLY = (FIELD / "reply.md").read_text().strip()
 
 jobs = []
@@ -158,6 +233,20 @@ try:
     RUN.mkdir(parents=True)
     print(f"run dir: {RUN.relative_to(ROOT)}")
 
+    def template_key(cell):
+        d = CELLS[cell]
+        return f'{d.get("project", "none")}-{d["data"]}-{d["preamble"]}'
+
+    TEMPLATES = {}
+    need = {}
+    for _, cell, arm, model in jobs:
+        if CELLS[cell].get("preamble"):
+            need.setdefault((arm, template_key(cell)), (cell, model))
+    with cf.ThreadPoolExecutor(JOBS) as ex:
+        futs = {ex.submit(build_template, key[1], c, key[0], m): key for key, (c, m) in need.items()}
+        for f in cf.as_completed(futs):
+            TEMPLATES[futs[f]] = f.result()
+
     recs = []
     with cf.ThreadPoolExecutor(JOBS) as ex:
         futs = [ex.submit(run_one, *j) for j in jobs]
@@ -167,7 +256,10 @@ try:
             print(f"  {rec['label']:28s} done={rec['done']} replies={rec['replies']} {rec['duration_s']}s ${rec['cost_usd']}")
 
     (RUN / "recs.json").write_text(json.dumps(recs, indent=1))
-    print(f"total cost ${sum(r['cost_usd'] for r in recs):.2f}")
+    for tpl in TEMPLATES.values():
+        shutil.rmtree(tpl["work"].parent, ignore_errors=True)
+    tcost = sum(t["cost_usd"] for t in TEMPLATES.values())
+    print(f"total cost ${sum(r['cost_usd'] for r in recs) + tcost:.2f} (templates ${tcost:.2f})")
 finally:
     # isolated configs can contain a copy of the login credentials
     for env in ENVS.values():
