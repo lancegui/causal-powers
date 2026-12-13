@@ -87,7 +87,7 @@ m "effect of|did it work|impact of|\bregress(ing)? .{0,28}\bon\b|regression (of|
   "causal-powers:causal-identification — name the design + test its assumptions before reading a coefficient as an effect."
 
 m "drop (them|those)\b|drop (the |these |those |all |any )?((two|three|four|[0-9]+) )?(weakest |strongest |extreme )?(outlier|row|observation|obs\b|missing|na\b|nan|duplicate|extreme|top|bottom|instrument|control|covariate|variable|firm|unit|group|state|count(y|ies)|year)|drop .{0,24}from the (sample|panel|dataset|data)|winsoriz|trim the|remove (the )?outlier|exclude (the|these|those)|\bfilter out\b|should i drop|change the (spec|sample|definition|comparator|comparison group|reference period)|redefine|re-?run with|normali[sz](e|ing|ation) .{0,65}(baseline|pretreatment|pre.treatment|denominator|per (capita|patient|visit|clinic)|comparable)|equal.weight(ed|ing)? .{0,35}(clinic|hospital|pharmac|site|region|rate)|compa(re|ring) .{0,25}(average|mean|rate|shipment).{0,35}across (pharmac|clinic|hospital|region|count(y|ies))" \
-  "causal-powers:analysis-checkpoints — check whether a choice changes who counts, their weight, the comparison, or what the result means. Get approval before using an open consequential rule. Apply applicable approved rules and equivalent conversions directly."
+  "causal-powers:analysis-checkpoints — check whether a choice changes who counts, their weight, the comparison, or what the result means. Get approval before using an open consequential rule. A rule approved for one output applies only there."
 
 # A fact looked up from documents. The failure this catches: the source holds
 # several correct dates and the agent picks one (or saves them all) without asking.

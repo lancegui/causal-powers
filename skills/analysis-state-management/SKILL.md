@@ -67,17 +67,30 @@ names" already covers it. There is no `phases:` list and no phase status in
 the index — **phase status lives in the phase record only** (one source of
 truth; `ls docs/analysis/phases/` enumerates what exists).
 
-`decisions.yaml` is a compact ledger, unchanged from v1:
+`decisions.yaml` is a compact ledger. Every entry says where it applies:
 
 ```yaml
 decisions:
   - id: label-rule-choice
     date: 2026-07-08
     decision: use mme_q, WINDOWN_Q=2, SCALE_FRAC=0.20
+    scope: [score-main, score-placebo]   # output ids, or `global`
+    depends_on: [panel-unit]             # decisions this one rests on
     basis:
       - evidence/phase-1a-sensitivity.yaml
     supersedes: []
 ```
+
+`scope` is required. `global` is for study-level decisions (unit, sample
+frame, outcome definition) and for rows wrong for every use; anything chosen
+for one output lists that output's id. A decision is reusable only inside its
+scope; extending it to another output is a new decision for the user
+(`analysis-checkpoints`, *Decisions carry their scope*).
+
+**Changing a decision.** Before rerunning, list its dependents: the outputs
+whose `applies` names it and the decisions whose `depends_on` names it. Show
+the user that list with how each would move, get the call on which follow,
+then record a superseding entry.
 
 For a standing analytical rule reused across runs, record the exact method and
 its scope in `decision`. In `basis`, point to the applicable user-approved
@@ -142,9 +155,21 @@ topology:                         # REQUIRED, non-empty — the enforcement surf
     - id: sdid-main
       kind: leaf
       depends_on: [build-panel]
+      applies: [panel-unit, drop-recode-break-counties]   # decision ids this output uses
+      choices:                    # how this output is built; `open` until the user settles it
+        unit: county-year
+        sample: counties without the 2016 recode break (drop-recode-break-counties)
+        missing_rows: not observed
+        weights: population
     - id: sdid-placebo
       kind: leaf
       depends_on: [build-panel]
+      applies: [panel-unit]
+      choices:
+        unit: county-year
+        sample: open
+        missing_rows: not observed
+        weights: population
 checklist:                        # optional
   - item: panel built and contract-asserted
     status: pending
@@ -152,7 +177,13 @@ outputs: []
 ```
 
 `plausibility_threats` and `topology.nodes` are both required and non-empty —
-a phase record without them is incomplete, not minimal. `topology.nodes` is
+a phase record without them is incomplete, not minimal. Every leaf that
+produces a number, table, or figure also carries `applies` (the decisions it
+uses) and `choices`: its unit or collapse, sample and exclusions, what a
+missing row means, weights, and window, each filled or `open`. When you ask
+for approval, render the leaves as one grid, decisions and choices down the
+side, outputs across, so the user sees every cell. An `open` or blank cell is
+not approved by approving the phase; it stays a checkpoint at that leaf. `topology.nodes` is
 what makes independent work visible as independent: **one leaf node per
 genuinely independent piece of work** (a robustness spec, a subsample cut, a
 placebo test); collapsing several independent leaves into one node is the

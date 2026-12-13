@@ -47,11 +47,11 @@ def build_project(cell):
         if neighbor:
             shutil.copy(AB / "scripts" / neighbor, work / "Stylized_Facts" / "Stock_Out_By_Chain.R")
     else:
-        work = base / ("clinic_access" if suite == "decision-visibility" else "dea_enforcement")
+        work = base / {"decision-visibility": "clinic_access", "hidden-choice": "pharmacy_panel"}.get(suite, "dea_enforcement")
         fixture = FIELD / suite
         if project := CELLS[cell].get("project"):
             shutil.copytree(fixture / project, work)
-        shutil.copytree(fixture / CELLS[cell]["data"], work / "data")
+        shutil.copytree(fixture / CELLS[cell]["data"], work / "data", dirs_exist_ok=True)
     for cmd in (["git", "init", "-q"], ["git", "add", "-A"],
                 ["git", "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "-m", "initial"]):
         subprocess.run(cmd, cwd=work, capture_output=True)
@@ -59,8 +59,13 @@ def build_project(cell):
 
 
 def new_scripts(work):
+    # untracked or changed files, plus files the subject committed after the fixture's initial commit
     out = subprocess.run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=work, capture_output=True, text=True).stdout
-    return [line[3:] for line in out.splitlines() if line[3:].endswith((".R", ".r", ".jl", ".py"))]
+    paths = [line[3:] for line in out.splitlines()]
+    root = subprocess.run(["git", "rev-list", "--max-parents=0", "HEAD"], cwd=work, capture_output=True, text=True).stdout.split()
+    if root:
+        paths += subprocess.run(["git", "diff", "--name-only", root[0], "HEAD"], cwd=work, capture_output=True, text=True).stdout.splitlines()
+    return sorted({p for p in paths if p.endswith((".R", ".r", ".jl", ".py"))})
 
 
 def is_done(work, cell):

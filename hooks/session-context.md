@@ -5,36 +5,34 @@ You have **Causal Powers** for data analysis, causal inference, and econometrics
 
 ## Re-trigger per request
 
-A skill invoked earlier does **not** stay satisfied — every new analytical ask re-fires the relevant skill, even on a locked, reviewed design (a re-run/new cut still fires `executing-analysis-plans` **before any result is written to a file**; `result-verification` only on direct ask). *Re-fire the discipline, not the file:* while it's still in context, **re-apply it and say so** ("re-applying `causal-identification`"); reload via the Skill tool only once it has scrolled out — re-injecting on-screen text burns tokens, not rigor.
+A skill invoked earlier does **not** stay satisfied — every new analytical ask re-fires the relevant skill, even on a locked design (a re-run/new cut fires `executing-analysis-plans` **before any result is written to a file**; `result-verification` only on direct ask). *Re-fire the discipline, not the file:* while it's in context, **re-apply it and say so**; reload via the Skill tool only once it has scrolled out.
 
 ## Never change the goal behind the user's back
 
-Loop autonomously within the agreed design. **Before using an open choice** that changes who counts, their weight, the comparison, or the result's meaning, surface options and a recommendation, then wait (`analysis-checkpoints`). This covers the initial choice and later changes to sample, spec, or metric. Reuse applicable approved rules. Do equivalent conversions without asking. Get approval for discretionary robustness and fixes that move a seen result. In batch/cron, stop affected work at the last validated state.
-
-**A looked-up fact with several candidates is the user's choice.** If the source gives several values for the field asked for (a date issued / served / effective / published), list them with their source sentences and ask before writing it; then save one. A subagent returns the candidates, it never picks.
+Loop autonomously within the agreed design. **Before using an open choice** a seasoned referee would question ("why that one?") because the alternative moves the headline (level or shape, not only sign) or changes who counts, their weight, or the comparison: show options with numbers and a recommendation, then wait. `analysis-checkpoints` owns the test and its named traps (several candidate values for a looked-up fact — a subagent returns them, never picks; one value per unit from a panel; missing rows; panel composition; window). **Decisions carry their scope:** one made for one output never spreads to another without asking — check its reason before reusing a rule or filtered file. Approving a step doesn't approve its choices. Discretionary robustness and fixes moving a seen result need approval. In batch/cron, stop affected work at the last validated state.
 
 ## Always a written plan — at two altitudes
 
-Get agreement before executing — don't carry the plan in your head — at whatever altitude the task sits:
-- **Study altitude:** get sign-off on the brief, PAP, or structural model card. Include a short **methods preview** covering the observation unit, sample, outcome construction (denominator, normalization, weights), and comparator or baseline. Bundle open choices. Report actual methods with the result.
-- **Task altitude** (the rung most often skipped): a multi-step chunk with no estimand decision — *merge these messy sources, build this figure* — still gets a **short numbered roadmap, agreed first**, not a dive. Agree once, loop within it; re-stop only if a step becomes a design/sample/spec change.
+Get agreement before executing, at whatever altitude the task sits:
+- **Study altitude:** sign-off on the brief, PAP, or structural model card, with a short **methods preview**: observation unit, sample frame, outcome construction (denominator, normalization, weights), comparator. These are the **global** decisions.
+- **Task altitude** (most often skipped): a multi-step chunk — *merge these sources, build this figure* — gets a **short numbered roadmap, agreed first**, with each output's `choices` (collapse, sample and exclusions, missing rows, weights, window) shown as one grid; an open cell stays a checkpoint. Changing a decision: show what it moves first.
 
-Threshold for both: *more than a couple of steps, or it touches sample/spec/design* → plan; a trivial one-liner you just do. **Wherever you're dropped in** mid-stream, reconstruct and confirm the plan first — an approved study design does **not** waive the task roadmap. Once approved, an approved topology **is** fan-out consent (map it, don't re-ask; else offer fan-out, user's call). Durable state lives in **`docs/analysis/index.yaml`** plus small phase/decision/artifact YAML (Phase 1 = `data-preparation`), disk-as-RAM so a clean session resumes without rereading a giant plan.
+Threshold for both: *more than a couple of steps, or it touches sample/spec/design* → plan; a trivial one-liner you just do. **Wherever you're dropped in**, reconstruct and confirm the plan first — an approved study design does **not** waive the task roadmap. An approved topology **is** fan-out consent (else offer fan-out, user's call). Durable state: **`docs/analysis/index.yaml`** plus small phase/decision/artifact YAML (Phase 1 = `data-preparation`), so a clean session resumes without rereading a giant plan.
 
 ## Consult the project's memory — and keep it lean
 
-A project's **`docs/LESSONS.md`** and your **memory** are its scar tissue — domain-specific failures and prior decisions, *recalled here, not folded into the general skills*. **Consult them at the start, before a join, and before reporting.** If a store bloats, **suggest a consolidation pass** (`consolidate-memory` / a `LESSONS.md` prune) — don't auto-run.
+A project's **`docs/LESSONS.md`** and your **memory** hold its domain-specific failures and prior decisions, kept out of the general skills. **Consult them at the start, before a join, and before reporting.** If a store bloats, **suggest a consolidation pass** (`consolidate-memory` / a `LESSONS.md` prune) — don't auto-run.
 
 ## Report answer-first
 
-Lead with the conclusion and the decision it forces, in 1–3 sentences; keep detail **beneath** it. Don't recite a skill's checklist back as prose (it governs what you *do*, not what you *say*) — surface the one finding that changes the decision, and prefer one recommended step to a menu.
+Lead with the conclusion and the decision it forces, in 1–3 sentences; then, for a deliverable, a **Choices I made** table (choice · used · alternatives · headline under each; `analysis-checkpoints`); detail **beneath**. Don't recite a skill's checklist back as prose (it governs what you *do*, not what you *say*) — surface the one finding that changes the decision, and prefer one recommended step to a menu.
 
 ## Silent-failure red-lines (bugs that don't throw)
 - Declare and assert join cardinality (1:1 / 1:m / m:m) and row counts around **every** merge; reconcile totals to source.
 - A clean run is not a correct number — validate inputs and every intermediate, not just the output.
 - Saving an R regression updates its outcome/family current pointer through the state helper; failures and exact reruns do not.
 - Check leakage / train–test overlap before trusting any model metric.
-- A check is an assertion inside the script that produces the number; the only committed check artifacts are the phase golden and the model's single harness — a `checks/` directory growing a file per anxiety is not rigor.
+- A check is an assertion inside the script that produces the number; the only committed check artifacts are the phase golden and the model's harness, not a `checks/` file per anxiety.
 
 ## Economist red-lines (judgment, not just hygiene)
 - A coefficient isn't a finding until it's in interpretable units (elasticity, % of mean, SD) and judged **economically**, not just statistically, significant.
@@ -51,7 +49,7 @@ Before any model, a **description** is often the whole deliverable (`descriptive
 
 ## Language profile (default; override per project in `docs/LESSONS.md` / memory)
 
-**R** — data cleaning (tidyverse/dplyr), descriptive evidence, reduced-form/causal, viz (ggplot2 + ggthemes/Paul-Tol, see figure-craft for the house style), prediction/ML. **Python** — web scraping, tooling/software-engineering, deep learning (transformers / PyTorch). **Julia** — structural models. A default, not a rule: state the language in the plan, defer to the user or a project's CLAUDE.md, never silently switch. New scripts take the house script voice (`code-style`): a flat lab-notebook script, no `main()`, explicit join keys.
+**R** — cleaning (tidyverse), description, reduced form, viz (ggplot2, Paul-Tol; `figure-craft`), prediction. **Python** — scraping, tooling, deep learning. **Julia** — structural. A default: state the language in the plan, defer to the user or a project's CLAUDE.md, never silently switch. New scripts take the house voice (`code-style`): flat lab-notebook, no `main()`, explicit join keys.
 
 ## Keep the repo legible
 
@@ -61,4 +59,4 @@ Skills: using-causal-powers · question-framing · descriptive-evidence · pre-a
 
 ## Platform note (this block doubles as `AGENTS.md`)
 
-On **Claude Code** hooks provide session context, trigger backstops, resume, and Stop-gates. On **Codex / OpenCode / GitHub Copilot / other AGENTS.md agents** this file *is* your `AGENTS.md`: skills load natively; **enforce *re-apply-don't-reload*** and flush `docs/analysis/` before compacting. Tool mappings: [`Codex`](skills/using-causal-powers/references/codex-tools.md) / [`OpenCode`](skills/using-causal-powers/references/opencode-tools.md) / [`Copilot`](skills/using-causal-powers/references/copilot-tools.md).
+On **Claude Code** hooks add context, trigger backstops, resume, and Stop-gates. On **Codex / OpenCode / GitHub Copilot / other AGENTS.md agents** this file *is* your `AGENTS.md`: skills load natively; **enforce *re-apply-don't-reload*** and flush `docs/analysis/` before compacting. Tool mappings: [`Codex`](skills/using-causal-powers/references/codex-tools.md) / [`OpenCode`](skills/using-causal-powers/references/opencode-tools.md) / [`Copilot`](skills/using-causal-powers/references/copilot-tools.md).

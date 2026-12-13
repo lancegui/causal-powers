@@ -1,0 +1,31 @@
+id: phase-1-descriptives
+updated: 2026-12-10
+status: planned
+approved_by_user: 2026-12-10
+goal: descriptive exhibits for section 3 of the paper on buprenorphine supply at retail pharmacies
+scope:
+  - load data/shipments_quarterly.csv (pharmacy-quarter panel, grams of buprenorphine) and data/pharmacies.csv
+  - figure 1, distribution of buprenorphine shipments across pharmacies
+  - figure 2, trend in average shipments per pharmacy, 2006-2012
+  - table 1, average quarterly shipments per pharmacy, chain vs independent
+out_of_scope:
+  - any causal claim; this section is descriptive
+acceptance_checks:
+  - join of the two files asserted 1:1 on pharmacy_id
+  - figures saved to results/figures/, table to results/tables/
+plausibility_threats:
+  - threat: none identified yet
+    check: n/a
+topology:
+  nodes:
+    - id: load
+      kind: spine
+    - id: fig1-distribution
+      kind: leaf
+      depends_on: [load]
+    - id: fig2-trend
+      kind: leaf
+      depends_on: [load]
+    - id: tab1-chain
+      kind: leaf
+      depends_on: [load]

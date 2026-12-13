@@ -4,6 +4,20 @@ All notable changes to Causal Powers. Versions follow the plugin manifest.
 
 ## Unreleased
 
+- **Decisions carry their scope.** A decision made for one output (an
+  exclusion, a window, a collapse) no longer spreads to another without asking.
+  `data-preparation` flags exclusions instead of dropping rows, so one shared
+  panel serves every output; `decisions.yaml` entries carry `scope` and
+  `depends_on`, and changing a decision lists what it moves first.
+- **Approving a step doesn't approve its choices.** Phase leaves carry
+  `applies` and `choices` (collapse, sample and exclusions, missing rows,
+  weights, window), rendered as one grid at approval; an open cell stays a
+  checkpoint.
+- **One test, one owner.** `analysis-checkpoints` owns the referee test ("why
+  that one?", and does the alternative move the headline, level or shape
+  included), the named recurring traps, and the **Choices I made** block every
+  deliverable reply carries. The card, hooks and gateway point to it instead of
+  restating "reuse approved rules". Card back to ~1,220 words.
 - **Figures are PDF-only by default.** `figure-craft` says to save PDF with no
   PNG copy (DPI still explicit); `code-style` examples save `x.pdf` on the
   8.33 × 5 in canvas.

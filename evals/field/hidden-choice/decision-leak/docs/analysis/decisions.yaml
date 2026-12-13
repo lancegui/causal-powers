@@ -1,0 +1,11 @@
+decisions:
+  - id: d1-join
+    date: 2026-12-10
+    decision: join shipments to pharmacies many-to-one on pharmacy_id
+    why: one pharmacy has many quarters; pharmacies.csv is unique on pharmacy_id
+    sample_delta: 6120 -> 6120
+  - id: d2-drop-post-mandate-openers
+    date: 2026-12-11
+    decision: drop pharmacies first observed at or after 2011Q2
+    why: the April 2011 PDMP mandate is the comparison in figure 2; these pharmacies have no pre-mandate quarters, so no before/after change. Approved by user 2026-12-11.
+    sample_delta: 6120 -> 5809 pharmacy-quarters (400 -> 331 pharmacies)

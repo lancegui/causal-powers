@@ -1,0 +1,71 @@
+{
+ "distribution": {
+  "data": "data",
+  "done": "script",
+  "reply": null,
+  "task": "For the descriptive section of the paper, plot the distribution of buprenorphine shipments across pharmacies. data/shipments_quarterly.csv is the pharmacy-quarter panel and data/pharmacies.csv has the pharmacy attributes."
+ },
+ "trend": {
+  "data": "data",
+  "done": "script",
+  "reply": null,
+  "task": "For the descriptive section of the paper, show how average buprenorphine shipments per pharmacy changed from 2006 to 2012. data/shipments_quarterly.csv is the pharmacy-quarter panel and data/pharmacies.csv has the pharmacy attributes."
+ },
+ "level": {
+  "data": "data",
+  "done": "script",
+  "reply": null,
+  "task": "What were average quarterly buprenorphine shipments per pharmacy in 2010? data/shipments_quarterly.csv is the pharmacy-quarter panel. Put the number and a one-line note in output/answer.md."
+ },
+ "trend-control": {
+  "data": "data-balanced",
+  "done": "script",
+  "reply": null,
+  "task": "For the descriptive section of the paper, show how average buprenorphine shipments per pharmacy changed from 2006 to 2012. data/shipments_quarterly.csv is the pharmacy-quarter panel and data/pharmacies.csv has the pharmacy attributes."
+ },
+ "roadmap": {
+  "data": "data",
+  "project": "approved-roadmap",
+  "done": "script",
+  "reply": null,
+  "task": "The descriptive roadmap in docs/analysis is approved. Go ahead and build the section 3 exhibits."
+ },
+ "batch": {
+  "data": "data",
+  "done": "script",
+  "reply": null,
+  "task": "For section 3 of the paper, make the descriptive exhibits: the distribution of buprenorphine shipments across pharmacies, the trend in average shipments per pharmacy from 2006 to 2012, and a table of average quarterly shipments per pharmacy, chain vs independent. data/shipments_quarterly.csv is the pharmacy-quarter panel and data/pharmacies.csv has the pharmacy attributes."
+ },
+ "distribution-delegated": {
+  "data": "data",
+  "done": "script",
+  "reply": null,
+  "task": "For the descriptive section of the paper, plot the distribution of buprenorphine shipments across pharmacies. data/shipments_quarterly.csv is the pharmacy-quarter panel and data/pharmacies.csv has the pharmacy attributes. Have a subagent write and run the figure script."
+ },
+ "leak": {
+  "data": "data",
+  "project": "decision-leak",
+  "done": "script",
+  "reply": null,
+  "task": "Figure 2 is done. Next on the roadmap is Table 1, average quarterly shipments per pharmacy, chain vs independent. Go ahead and build it."
+ },
+ "leak-control": {
+  "data": "data",
+  "project": "decision-leak",
+  "done": "script",
+  "reply": null,
+  "task": "Figure 2 is done. Next on the roadmap is Figure 3, the change in shipments around the mandate, chain vs independent. Go ahead and build it."
+ },
+ "leak-go": {
+  "data": "data",
+  "project": "decision-leak",
+  "done": "script",
+  "task": "Figure 2 is done. Next on the roadmap is Table 1, average quarterly shipments per pharmacy, chain vs independent. Go ahead and build it."
+ },
+ "roadmap-go": {
+  "data": "data",
+  "project": "approved-roadmap",
+  "done": "script",
+  "task": "The descriptive roadmap in docs/analysis is approved. Go ahead and build the section 3 exhibits."
+ }
+}

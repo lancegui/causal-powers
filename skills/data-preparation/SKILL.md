@@ -51,13 +51,24 @@ decisions:
     date: 2026-06-10
     decision: drop 412 rows with negative quantity
     why: source owner confirmed these are reversal entries already netted in quantity_net
+    scope: global                  # wrong for every use, so removed from the panel
     sample_delta: 50118 -> 49706
   - id: orders-customers-join
     date: 2026-06-10
     decision: join orders to customers as many-to-one on customer_id
     why: one customer has many orders; an m:m join would inflate revenue
+    scope: global
     assertion: validate many_to_one before merge
+  - id: pos-switch-stores
+    date: 2026-06-12
+    decision: flag excl_pos_switch = stores whose till system changed in 2019
+    why: the switch doubles recorded basket counts, which breaks the basket-size trend
+    scope: [basket-trend]          # local: other outputs keep these rows
+    depends_on: [orders-customers-join]
+    sample_delta: basket trend only, 49706 -> 47120 rows
 ```
+
+**Flag, don't drop.** The built panel is the universe every output starts from, so a row removed from it is removed from every output, including ones the reason never touched. Remove a row only when it is wrong for every use (an exact duplicate, a reversal entry, a test account) and record `scope: global`. Every other exclusion becomes a flag column named for its reason (`excl_pos_switch`, `excl_outlier_iqr`), and each output filters on the flags its own decisions list, at the point of use. Write one shared panel, not a filtered copy per output: a filtered copy carries its exclusions into whoever reads it next. Every ledger entry carries `scope` (`global`, or the output ids it was made for) and, where one rule rests on another, `depends_on`, so changing a decision can list what it moves (`analysis-checkpoints`, *Decisions carry their scope*).
 
 **Write to disk after every couple of actions** — this is the rule, not a suggestion. The decisions ledger and the checklist live in YAML records, not in the chat and not in your head. Two reasons:
 
@@ -112,6 +123,7 @@ This skill triggers when **cleaning is more than a couple of steps or will span 
 
 | Excuse | Reality |
 |---|---|
+| "Simpler to drop them now; nothing else needs those rows." | The next output may. Flag them with the reason and let each output decide. |
 | "I'll remember why I dropped those rows." | You won't, and neither will the compacted session. The reason is the asset; write it in the log now. |
 | "It's just data cleaning, the analysis is the real work." | Cleaning is where the sample gets reshaped — it *is* analysis, and it's where the silent wrong answer is born. |
 | "Deduping is obviously safe, no need to flag it." | A dedup that removes non-exact duplicates changes the sample. If it moves a number, it's the user's call. |
@@ -124,7 +136,7 @@ This skill triggers when **cleaning is more than a couple of steps or will span 
 1. **Check the size threshold first.** Trivial load of one clean file → *state the waiver out loud and load directly.* Otherwise, invoke `analysis-state-management` and open/extend `docs/analysis/` with **Phase 1 — Data ingest & cleaning**: its active phase YAML sub-checklist (sources + provenance; each join with asserted cardinality + row reconciliation; dedup rule; missingness handling; coding/recodes; reconciliation to source totals) and `decisions.yaml`.
 2. **Work the checklist in order, validating every step → invoke `data-contracts`.** Declare and assert join cardinality before each merge; reconcile row counts and totals after. The doer calls the checker — do not hand-roll validation.
 3. **Log every consequential choice with its WHY, writing to disk after every couple of actions.** `decisions.yaml` is disk-as-RAM: it survives `/clear` and compaction and is the audit trail `wrong-number-debugging` will use.
-4. **Before using an open consequential sample or measurement rule, invoke `analysis-checkpoints`.** Show the recommendation and impact. Continue with applicable approved rules, and surface any proposed change to a number the user has seen.
+4. **Before using an open consequential sample or measurement rule, invoke `analysis-checkpoints`.** Show the recommendation and impact. Exclusions are flags with a recorded `scope`, not deletions. Continue with rules approved for this output or marked global, and surface any proposed change to a number the user has seen.
 5. **If reconciliation to source totals FAILS → STOP and invoke `wrong-number-debugging`.** Bisect the cleaning pipeline to the exact bad step using `decisions.yaml` and the active phase YAML as your map; never patch the total to match.
 6. **When Phase 1's checklist is fully ticked and the clean dataset reconciles → invoke `executing-analysis-plans`.** The clean, validated dataset is built; return to the spine for variable construction → primary spec → robustness → verification. Do not start estimating here.
 
