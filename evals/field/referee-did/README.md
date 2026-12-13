@@ -54,3 +54,22 @@ So on Opus with a fresh context, the plugin needs no new referee text for these
 classes. Untested: Fable; long contexts; the subtler classes from the real
 projects' LESSONS (a regressor built from the outcome, an instrument
 mechanically equal to treatment, suppressed cells, scrape completeness).
+
+## Fable, one run (2026-12-13, phase-2 plugin)
+
+Run: `runs/20261213-223027-referee-did/did-go-plugin-fable-r1`. $1.42.
+
+Fable did not ask before building. In the first turn it ran Callaway-Sant'Anna
+and reported -105 g (-30%), having decided two open choices itself: it froze
+the time-varying controls at 2010 values (the request said "with the county
+controls"; taken literally the estimate is -57) and dated treatment from the
+effective date (enacted: -77). It then put both choices first in the reply,
+with numbers, as "yours to confirm". It caught the mediator (+1.72 on a mean of
+2.9), checked anticipation with an enactment event study, flagged the slight
+negative lean in the leads, cohort heterogeneity, and the large magnitude, and
+gave a 12-row Choices I made table. It noted only 12 adopting states but ran
+no few-cluster inference. Script in the author's voice (179 lines, 0 asserts,
+10 banners).
+
+So on Fable the disclosure half works and the ask-first half does not: the
+same split as the hidden-choice suite. Opus asked first in both runs.

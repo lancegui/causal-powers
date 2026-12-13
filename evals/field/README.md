@@ -107,3 +107,8 @@ each join (`count(key) %>% filter(n > 1)`, `anti_join`, `colSums(is.na())`,
 totals against source), and no agent-written neighbor was copied. The new
 Stop-gate check never had to block: the table was always present. Not yet
 tested: Fable, long contexts. The author's blind read is still the grade.
+
+Fable, one run of `field` after the edits (`runs/20261213-223030-style-reach`):
+103 lines, 0 asserts, 5 banners, no docblock, 9-row Choices table, against the
+2026-12-12 Fable runs on the old plugin (160-163 lines, 11-12 asserts, 0 banners,
+12-line docblock). It embedded a PNG of the plot (figure-craft says PDF only).
