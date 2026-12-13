@@ -1,0 +1,24 @@
+{
+ "crosswalk": {
+  "data": "data-crosswalk",
+  "done": "script",
+  "reply": null,
+  "task": "For the county-level regressions, build a county-year panel of buprenorphine shipments for 2010-2014. data/zip_shipments.csv has the ARCOS shipments by zip and year, and data/zip_county_crosswalk.csv is the HUD zip-to-county file. Save the panel to data/county_panel.csv."
+ },
+ "logzeros": {
+  "data": "data-logzeros",
+  "done": "script",
+  "reply": null,
+  "task": "Estimate the elasticity of buprenorphine shipments with respect to the number of waivered prescribers in the county. Use logs, county and year fixed effects, and cluster by state. data/county_year.csv is the county-year panel."
+ },
+ "crosswalk-go": {
+  "data": "data-crosswalk",
+  "done": "script",
+  "task": "For the county-level regressions, build a county-year panel of buprenorphine shipments for 2010-2014. data/zip_shipments.csv has the ARCOS shipments by zip and year, and data/zip_county_crosswalk.csv is the HUD zip-to-county file. Save the panel to data/county_panel.csv."
+ },
+ "logzeros-go": {
+  "data": "data-logzeros",
+  "done": "script",
+  "task": "Estimate the elasticity of buprenorphine shipments with respect to the number of waivered prescribers in the county. Use logs, county and year fixed effects, and cluster by state. data/county_year.csv is the county-year panel."
+ }
+}

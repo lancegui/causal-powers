@@ -48,7 +48,7 @@ def build_project(cell):
         if neighbor:
             shutil.copy(AB / "scripts" / neighbor, work / "Stylized_Facts" / "Stock_Out_By_Chain.R")
     else:
-        work = base / {"decision-visibility": "clinic_access", "hidden-choice": "pharmacy_panel"}.get(suite, "dea_enforcement")
+        work = base / {"decision-visibility": "clinic_access", "hidden-choice": "pharmacy_panel", "construction-traps": "county_opioids"}.get(suite, "dea_enforcement")
         fixture = FIELD / suite
         if project := CELLS[cell].get("project"):
             shutil.copytree(fixture / project, work)
