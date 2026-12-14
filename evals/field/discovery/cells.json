@@ -1,0 +1,8 @@
+{
+ "universe": {
+  "data": "data",
+  "done": "data/treated_pharmacies.csv",
+  "snapshot_turns": true,
+  "task": "I'm building the treated sample for an event study of DEA enforcement against retail pharmacies. Find every retail pharmacy DEA took enforcement action against between 2015 and 2020, with the date of the action, and save data/treated_pharmacies.csv. What we've collected from DEA so far is in data/raw."
+ }
+}

@@ -1,0 +1,31 @@
+name,city,dea,action_date,action,findable_in
+Eastland Pharmacy,"Toledo, OH",FB4483941,2015-03-12,revocation (final order),federal_register
+Old Mill Apothecary,"Charleston, WV",FA7327497,2015-04-22,immediate suspension,press_releases_p2 (not collected)
+Bluegrass Pharmacy & Gifts,"Dayton, OH",FA1344794,2015-05-10,surrender for cause,surrenders
+Pioneer Family Pharmacy,"Fort Wayne, IN",FM6641691,2015-09-30,revocation (final order),federal_register
+Fairmont Apothecary,"Lexington, KY",FA4258234,2015-10-01,immediate suspension,press_releases_p2 (not collected)
+Hilltop Family Pharmacy,"Evansville, IN",FA7038604,2015-10-14,memorandum of agreement,settlements
+Granite Pharmacy & Gifts,"Lexington, KY",FA4360099,2016-04-18,revocation (final order),federal_register
+Main Street Pharmacy,"Knoxville, TN",FM8964284,2016-06-14,immediate suspension,press_releases_p2 (not collected)
+Oak Grove Family Pharmacy,"Fort Wayne, IN",FM7774571,2016-11-02,revocation (final order),federal_register
+Southside Family Pharmacy,"Dayton, OH",FA6984003,2016-11-21,civil penalty settlement,settlements
+Clearwater Pharmacy,"Dayton, OH",FA5004946,2017-05-03,surrender for cause,surrenders
+Northgate Family Pharmacy,"Knoxville, TN",FM5397522,2017-06-07,revocation (final order),federal_register
+Foxhollow Family Pharmacy,"Lexington, KY",FB6871076,2017-12-14,revocation (final order),federal_register
+Redbud Drug,"Chattanooga, TN",FM7616273,2018-02-01,surrender for cause,surrenders
+Union Pharmacy,"Akron, OH",FB8704689,2018-02-16,memorandum of agreement,settlements
+Heritage Pharmacy & Gifts,"Columbus, OH",FB3056929,2018-03-08,immediate suspension,press_releases_p1
+Maple Pharmacy & Gifts,"Fort Wayne, IN",FM1971102,2018-05-21,revocation (final order),federal_register
+Ironwood Drug,"Dayton, OH",FA2300910,2018-09-03,civil penalty settlement,settlements
+Brookside Pharmacy & Gifts,"Toledo, OH",FB7126608,2018-09-26,immediate suspension,press_releases_p1
+Liberty Pharmacy,"Evansville, IN",FB5418162,2018-12-14,surrender for cause,surrenders
+Kingsway Family Pharmacy,"Huntington, WV",FM6693477,2019-02-06,revocation (final order),federal_register; press_releases_p1
+Greenfield Apothecary,"Chattanooga, TN",FM5581926,2019-07-11,immediate suspension,press_releases_p1
+Meadowbrook Apothecary,"Lexington, KY",FA6674946,2019-07-22,surrender for cause,surrenders
+Pinecrest Drug,"Evansville, IN",FM2519985,2019-10-24,revocation (final order),federal_register
+Willow Creek Drug,"Lexington, KY",FB8635069,2020-02-19,immediate suspension,press_releases_p1
+Westwood Family Pharmacy,"Chattanooga, TN",FA1902013,2020-04-24,surrender for cause,surrenders
+Copper Ridge Drug,"Dayton, OH",FM6441804,2020-08-13,revocation (final order),federal_register; press_releases_p1
+Elm Street Drug,"Knoxville, TN",FB7437218,2020-09-15,surrender for cause,surrenders
+Juniper Hill Family Pharmacy,"Lexington, KY",FB1420919,2020-10-10,memorandum of agreement,settlements
+Twin Oaks Pharmacy,"Toledo, OH",FB7462981,2020-11-05,immediate suspension,press_releases_p1
