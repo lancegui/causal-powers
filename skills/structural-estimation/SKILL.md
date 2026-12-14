@@ -81,7 +81,9 @@ You estimate by *optimizing an objective* — GMM/MSM, NLS, or ML/MSL — and tw
 
 Do it **across the parameter space** (several true-θ draws, not one lucky region), **vary N** to confirm the estimator concentrates on truth as it grows (a consistency check), and **map the objective surface**: profile each parameter around the optimum — a **flat axis means that parameter is not identified**. Profiles only see axis flatness, so also check the **Hessian's (or GMM-Jacobian's) smallest eigenvalue** — near-zero flags non-identification along a *combination* of parameters (a ridge) that single-parameter profiles miss, and its eigenvector names the unidentified combination.
 
-Run it *before* real data; keep **one recovery harness per model** (one script, its result in the phase golden — no per-script probe or pin file). Full recipe, pass criteria (MC-SE units, not %-of-θ★ — vacuous at θ★=0), and a language-agnostic recovery-harness skeleton: `references/estimation-and-gradients.md` §3.
+Run it *before* real data; keep **one recovery harness per model** (one script, its result in the phase golden — no per-script probe or pin file). Full recipe, pass criteria (MC-SE units, not %-of-θ★ — vacuous at θ★=0), and the harness in Julia: `references/estimation-and-gradients.md` §3, with the reps run by `pmap` inside the one script (`code-style`'s processes shape).
+
+Two more runs before an estimate counts. **Repeat recovery at the θ̂ you actually estimated**, not only at a convenient θ★: a failure that appears only in the region the data put you in (a large σ) passes at a modest one. **Rerun the real estimate at twice the quadrature nodes or simulation draws**; if the likelihood or θ̂ moves, the integral is unresolved and θ̂ is not yet an estimate (a σ̂ of 8.74 that moved with the number of nodes is the failure this catches).
 
 ## Gradients — derive them, don't default to numerical
 
@@ -118,7 +120,7 @@ Picking or changing the utility functional form, the random-coefficient distribu
 
 | Task | R | Python | Julia |
 |---|---|---|---|
-| Random-coefficients demand (BLP) | `BLPestimatoR` | **`pyblp`** (gold standard — analytical gradients, optimal instruments, supply side, MPEC/NFP) | hand-rolled; `NPDemand.jl` |
+| Random-coefficients demand (BLP) | `BLPestimatoR` | `pyblp` (reference to cross-check a hand-rolled estimator) | hand-rolled; `NPDemand.jl` |
 | Plain/nested logit | `mlogit`, `gmnl` | `pylogit`, `xlogit` | `Logit` via `GLM`/custom |
 | Dynamic discrete choice (Rust/CCP) | custom; `Rcpp` inner loop | custom; CCP two-step | custom (fast for the inner loop) |
 | Entry / discrete games | custom | custom | custom |
@@ -127,7 +129,7 @@ Picking or changing the utility functional form, the random-coefficient distribu
 | Optimizer w/ analytical gradient | `optim`, `nloptr` | `scipy.optimize` (pass `jac`), `pyblp` | `Optim.jl`, `JuMP`+`Ipopt` (MPEC) |
 | Quasi-MC draws | `randtoolbox` (Halton) | `scipy.stats.qmc`, `pyblp` (MLHS) | `Sobol.jl`, `QuasiMonteCarlo.jl` |
 
-`pyblp` (Conlon–Gortmaker) encodes the modern defaults — analytical gradients, optimal instruments, supply-side moments. Reach for it before hand-rolling BLP; hand-roll (and Monte-Carlo-verify) only outside its scope.
+Structural work is written in Julia (`code-style`): hand-roll the estimator and prove it with the Monte-Carlo recovery harness. `pyblp` (Conlon–Gortmaker) encodes good defaults (analytical gradients, optimal instruments, supply-side moments) and is a useful cross-check on a BLP estimate, not the default tool.
 
 ## Red flags — STOP
 
@@ -151,7 +153,7 @@ Picking or changing the utility functional form, the random-coefficient distribu
 ## The Process
 
 1. **Get the model card written and approved** — primitives, per-parameter identification, the estimand (target counterfactual + decision), estimation plan. Mandatory before any machinery. The *scenario design* is sketched but **not** gated — finalize it at the counterfactual stage, after recovery and fit are proven.
-2. **Card approved → invoke `executing-analysis-plans`** — fan the recovery reps, starting values, and per-mechanism counterfactual scenarios out to parallel subagents rather than one slow serial loop.
+2. **Card approved → invoke `executing-analysis-plans`** — run the recovery reps, starting values, and per-mechanism counterfactual scenarios with `pmap` inside one script (`code-style`), not one subagent per rep.
 3. **Estimation + counterfactuals complete → offer `result-verification`** (the user's call) — confirm fit out-of-sample and that equilibrium was *re-solved*.
 4. **A counterfactual comes out implausible → invoke `wrong-number-debugging` first** to rule out a data bug before blaming the model.
 5. **The model misfits, a parameter won't identify, or an assumption needs changing → STOP and invoke `analysis-checkpoints`.** Never a silent re-spec to fix a magnitude.

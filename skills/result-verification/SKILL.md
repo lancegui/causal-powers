@@ -35,7 +35,7 @@ Run these before any result leaves your hands. Each maps to a real way final num
 
 8. **For a confirmatory result, reconcile against the pre-analysis plan.** Was the reported number the pre-committed primary spec, interpreted against the PAP's decision rule, with secondary tests corrected as pre-registered? **Report a pre-registered null as a finding** — don't bury it (`pre-analysis-plan`).
 
-9. **Get an independent pass, then tidy — before you report.** Dispatch the **`analysis-reviewer`** agent for a fresh-context review of your *own* work (it catches what you rationalized), and tidy the workspace so what ships is deliverables, not scratch (**`project-organization`**). These are steps of verification, not optional extras the user has to ask for.
+9. **Stop at confirmation.** Verification confirms what was asked; it never starts new analysis, robustness, or a reviewer dispatch. If an independent review (`analysis-review`) or a tidy-up (`project-organization`) seems worth it, offer it in one line and let the user decide.
 
 ## Reliability is not validity — verify the number *means* what you think
 
@@ -90,14 +90,12 @@ Once it passes, record its headline numbers in the phase golden (`data-contracts
 | Clean reproduction | restart kernel; `python script.py` from scratch | `Rscript` in a fresh session; `callr::r()` | fresh `julia script.jl` |
 | Fix the seed | `np.random.seed(...)` / `random_state=` | `set.seed(...)` | `Random.seed!(...)` |
 | Reconcile (float-aware) | `assert np.isclose(a, b)` | `stopifnot(isTRUE(all.equal(a, b)))` | `@assert isapprox(a, b)` |
-| Outlier-sensitivity | refit on `df[df.x.between(q01, q99)]` | refit on winsorized data | refit on filtered frame |
 
 ## Red flags — STOP
 
 - About to report a number you computed but never reconciled by a second path.
 - "It reproduces" — but you never actually restarted the kernel and re-ran from raw inputs.
 - A figure or table number that you haven't confirmed matches the current run's output.
-- Reporting a point estimate with no idea whether it survives dropping a few outliers.
 - A magnitude — especially one that surprised you, high or low — never checked against anything external (a known shock, a benchmark, a wider definition).
 - Writing "the numbers check out" instead of showing the output that checks them out.
 - Verification that quietly grows extra specifications — a subsample re-estimate, a leave-one-out, a placebo — that no one approved. Propose them if you think they're needed; never run them on your own.
@@ -108,7 +106,7 @@ Once it passes, record its headline numbers in the phase golden (`data-contracts
 |---|---|
 | "It ran fine, it's done." | Running and being correct are different claims. Only one of them protects the stakeholder. |
 | "It reproduces — I just ran it." | Re-running in the same session with cached state isn't reproduction. Restart and run from raw. |
-| "analysis-review will catch whatever I miss." | Review assumes verification already passed — an unverified number wastes the reviewer on arithmetic. Verify first, then dispatch review. |
+| "analysis-review will catch whatever I miss." | Review assumes verification already passed — an unverified number wastes the reviewer on arithmetic. Verify first; review is the user's call. |
 | "Every check passed, the number's solid." | Those checks prove it's computed right (reliability), not that it measures what you named (validity). Anchor the level to something outside the data. |
 | "The deadline is now." | A wrong number presented on time is worse than a right one presented late, and far worse than a caveated one on time. |
 
@@ -116,8 +114,7 @@ Once it passes, record its headline numbers in the phase golden (`data-contracts
 
 1. **Run the checklist** — reconcile to source, reproduce clean, confirm determinism, confirm the approved robustness, read it like an economist, tie artifacts to prose, update the phase golden.
 2. **If any check fails and you can't resolve it → STOP and invoke `wrong-number-debugging`** to bisect (or `analysis-checkpoints` if the fix is a design/sample/spec change). Do not footnote a failed check.
-3. **All checks pass → invoke `analysis-review`** — dispatch the independent `analysis-reviewer` to catch the silent failures you rationalized, *before* you ship.
-4. **Then invoke `project-organization`** — tidy scratch from deliverables before you commit or push. Don't end at "the result is X" — route to the review and the tidy-up.
+3. **All checks pass → report the evidence.** Offer `analysis-review` or a `project-organization` tidy-up in one line if useful; do not dispatch either on your own.
 
 ## The bottom line
 

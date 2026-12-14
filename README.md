@@ -145,10 +145,7 @@ discipline present, makes the chain *fire* reliably, and makes long work resumab
   *flow that propels*. Every skill ends with an imperative `When to Use` decision
   graph + `The Process` that invokes the next skill; the hooks back that up — a
   `UserPromptSubmit` keyword router (`hooks/prompt-router` — matches the prompt field only, skipping harness-injected shapes like task notifications and IDE events; a high-precision
-  backstop) that re-surfaces the right skill on each prompt, and a `PostToolUse`
-  skill-chain (`hooks/skill-chain`) that, the moment a skill is invoked, names its
-  next obligation in the spine (framing → written plan → approval gate; execution →
-  *ask* inline-vs-subagent fan-out, bounded ~3 checks; verify → review).
+  backstop) that re-surfaces the right skill on each prompt.
 - **A resumability hook** (`hooks/plan-resume`, `SessionStart` + `PreCompact`):
   reads `docs/analysis/index.yaml` and the records it names to resume at the next
   open phase/step, so a long cleaning or estimation effort survives `/clear` and
@@ -156,18 +153,13 @@ discipline present, makes the chain *fire* reliably, and makes long work resumab
   [planning-with-files](https://github.com/othmanadi/planning-with-files).
   Injected excerpts are length-capped and sanitized (analysis state is an
   injection surface).
-- **A Stop-gate + run ledger** (`hooks/stop-gate`): at most once per session, in
-  analysis projects only (opt-in via `docs/analysis/index.yaml`/`docs/LESSONS.md`), and
-  never when already continuing from a block. It nudges when a durable lesson
-  is missing after debugging; result verification remains strictly opt-in.
-  Every stop also appends one line to `.causal-powers/ledger.jsonl` — an
-  append-only audit trail that survives compaction. All hooks honor a
-  `CAUSAL_POWERS_DISABLED_HOOKS` env kill-switch (comma-separated hook names).
-- **Reusable subagents** (`agents/`): `robustness-runner` (executes one
-  pre-specified spec against the validated data, asserts contracts, returns a
-  structured result — the fan-out worker for `executing-analysis-plans`) and
-  `analysis-reviewer` (independent adversarial review for the silent-failure
-  classes).
+- **A Stop gate** (`hooks/stop-gate`): when a turn wrote or ran analysis code and
+  the reply has no "Choices I made" table, it blocks the stop once with the reason;
+  never when already continuing from a block. Result verification stays strictly
+  opt-in. All hooks honor a `CAUSAL_POWERS_DISABLED_HOOKS` env kill-switch
+  (comma-separated hook names).
+- **A reusable subagent** (`agents/`): `analysis-reviewer` (independent
+  adversarial review for the silent-failure classes).
 - **Lessons-capture** (`docs/LESSONS.md`): a manual, no-machinery `/evolve` —
   `wrong-number-debugging`, `analysis-review`, and `result-verification` each end
   by logging the failure class that bit, and general lessons fold back into the
@@ -194,7 +186,7 @@ discipline present, makes the chain *fire* reliably, and makes long work resumab
   or **[Codex](https://developers.openai.com/codex/skills)** / **[OpenCode](https://opencode.ai)** /
   any agent that reads `SKILL.md` skills + `AGENTS.md` (see [On Codex](#on-codex-and-other-agents)
   and [On OpenCode](#on-opencode) below).
-- The hooks (the always-on block, the trigger router / skill-chain, and the
+- The hooks (the always-on block, the trigger router, and the
   `docs/analysis` resumability hook) need **Claude Code v2.1+**, which auto-loads
   `hooks/hooks.json` from installed plugins. Everything else (skills, agents) works
   on any plugin-capable version.
@@ -269,7 +261,7 @@ and `/plugins` directory also work — see the
 add `AGENTS.md` to your project root yourself for the always-on discipline.)
 
 **What changes on Codex:** the `hooks/` (always-on injection, trigger router,
-skill-chain, `docs/analysis` resumability) are Claude-Code-only. On Codex the
+`docs/analysis` resumability) are Claude-Code-only. On Codex the
 discipline lives in `AGENTS.md`, skills trigger off their descriptions natively,
 the subagent fan-out uses `spawn_agent` (or degrades to inline — enable
 `[features] multi_agent = true` in `~/.codex/config.toml`), and you maintain
@@ -311,8 +303,8 @@ its named records yourself. Full mapping in
 ```
 causal-powers/
 ├── skills/        # the 18 disciplines; plain SKILL.md — also Codex-native
-├── agents/        # robustness-runner, analysis-reviewer
-├── hooks/         # Claude Code: always-on block + trigger router + skill-chain + plan resumability
+├── agents/        # analysis-reviewer
+├── hooks/         # Claude Code: always-on block + trigger router + plan resumability
 ├── evals/         # trigger/ (router CI corpus + baseline) · behavioral/ (planted-silent-failure benchmark)
 ├── scripts/       # eval-triggers.py (trigger CI) · run-behavioral-eval.py (benchmark) · install-codex.sh
 ├── docs/          # LESSONS.md template + dated design & measurement notes

@@ -52,8 +52,8 @@ FOCs, hold costs and tastes fixed, **re-solve the Bertrand price equilibrium**,
 report price and welfare changes. New-product / removed-product counterfactuals
 follow the same re-solve.
 
-**Tool.** `pyblp` — implements the analytical gradient, optimal instruments,
-supply side, and MPEC/NFP. Hand-roll only outside its scope, and Monte-Carlo-verify.
+**Tool.** Hand-rolled in Julia and Monte-Carlo-verified. `pyblp` implements the analytical
+gradient, optimal instruments, supply side, and MPEC/NFP; use it to cross-check.
 
 ---
 

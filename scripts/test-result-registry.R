@@ -48,8 +48,10 @@ stopifnot(id2 != id1,
   !is.null(readRDS("docs/analysis/results-archive.rds")$results[[id1]]$code$content))
 archive <- readRDS("docs/analysis/results-archive.rds")
 old_bundle <- archive$results[[id1]]
-old_data <- archive$estimation_data[[old_bundle$metadata$estimation_data_sha256]]
-old_refit <- feols(y~treat|id+time, old_data, cluster=~id)
+stopifnot(is.null(archive$estimation_data),
+  old_bundle$estimation_data_path=="panel.csv",
+  identical(old_bundle$estimation_data_sha256, digest(d, "sha256")))
+old_refit <- feols(y~treat|id+time, d, cluster=~id)
 stopifnot(identical(unname(coef(old_refit)["treat"]),
   unname(old_bundle$model$coefficients["treat"])))
 

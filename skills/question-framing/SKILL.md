@@ -36,14 +36,14 @@ For a **causal** question, add three more and hand off to `causal-identification
 
 **If the deliverable is a *description* of the data** — a trend, distribution, summary-stats table, stylized fact, or map (not an effect, a counterfactual, or a prediction) — framing still pins the unit and, for a visualization, what each mark encodes, then routes to `descriptive-evidence` for the comparability and composition checks. A striking descriptive fact *motivates* a causal question; it does not answer it.
 
-**Is this confirmatory? Decide it now.** If the result will drive or defend a decision, you or the requester has a stake in how it comes out, the question is causal, or the work will be scrutinized — it's **confirmatory**: lock a `pre-analysis-plan` *before outcomes are seen*. Settle this here, not later — a silent judgment made after peeking at results isn't a determination.
+**Is this confirmatory? Decide it now.** If the result will drive or defend a decision, you or the requester has a stake in how it comes out, the question is causal, or the work will be scrutinized — and the outcomes are still unseen, it's **confirmatory**: lock a `pre-analysis-plan` before they are seen. Once the outcomes have been seen (an observational panel already plotted), a PAP no longer applies; the design goes to `causal-identification`. Settle this here, not later.
 
 ## The plan: data, approach, deliverable (general/exploratory work)
 
 The brief above pins *what* you're measuring. For general/exploratory work — no PAP, no model card — framing isn't done there: in the same file, before any code, also fix the three things the brief leaves open, since `executing-analysis-plans` will assume they were decided:
 
 1. **Data — with what?** The specific source(s) the metric comes from — table(s), file(s), query — their grain, the key joins required, and whether the data actually exists and is reachable. If you can't name the source, *confirming it is the first task, not an assumption* — this is where most "the number is wrong" problems are born.
-2. **Approach / spec — how?** The method (trend / cohort / cut / simple regression), the comparison if any, controls or segmentation. **Hard stop on a causal cut:** any "is X driving Y" you'll report is confirmatory (above) and belongs in a locked `pre-analysis-plan`, not here — continue on the everyday plan only if that came back exploratory-and-unreported, stated explicitly. Hand the design to `causal-identification`.
+2. **Approach / spec — how?** The method (trend / cohort / cut / simple regression), the comparison if any, controls or segmentation. A causal cut ("is X driving Y") hands the design to `causal-identification`.
 3. **Deliverable — what do they get?** One number, a table, a chart, a short memo — and at what cut. If you can't say what lands on the user's screen, you can't tell when you're done.
 
 This combined artifact **is** the everyday analysis plan `executing-analysis-plans` expects — on the general branch there's no separate PAP or model card, so this (brief + data/approach/deliverable) is where the plan gets locked and signed off.

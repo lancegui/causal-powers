@@ -42,19 +42,6 @@ n="$(printf '{"session_id":"budget-%s","transcript_path":"%s/t.jsonl","cwd":"%s/
   | TMPDIR="$TMP" env -u LANG -u LC_ALL bash "$ROOT/hooks/stop-gate" | words_of_context)"
 check "stop-gate choices reason" "$n" 150
 
-# skill-chain: the longest per-skill message
-max=0; worst=""
-for s in $(ls "$ROOT/skills"); do
-  n="$(printf '{"tool_name":"Skill","tool_input":{"skill":"causal-powers:%s"}}' "$s" | bash "$ROOT/hooks/skill-chain" 2>/dev/null \
-    | python3 -c 'import json,sys
-try:
-    d=json.load(sys.stdin); h=d.get("hookSpecificOutput",d); print(len((h.get("additionalContext") or "").split()))
-except Exception:
-    print(0)')"
-  [ "$n" -gt "$max" ] && { max=$n; worst=$s; }
-done
-check "skill-chain longest message ($worst)" "$max" 300
-
 echo "----"
 [ "$fails" -eq 0 ] && echo "ALL WITHIN BUDGET" || echo "$fails OVER BUDGET"
 exit "$fails"

@@ -1,42 +1,13 @@
 #!/usr/bin/env bash
-# Stop hook for the causal-powers plugin — a once-per-session SOFT GATE plus a
-# tiny JSONL run ledger.
+# Stop hook for the causal-powers plugin: the Choices gate.
 #
-# WHY THIS EXISTS: the obligation most often skipped at the END of work is
-# logging the failure class after a debugging session (the lessons loop).
-# Prompt-time nudges can't catch it — it's an end-of-turn omission. This hook
-# checks for it at Stop and blocks the stop with a precise reason so the model
-# closes the gap (or states in one line why it doesn't apply).
+# When a turn wrote or ran analysis code and the final reply has no
+# "Choices I made" table, block the stop once with a reason. Result
+# verification is never gated here: it runs only when the user asks.
 #
-# NOT A GATE: result-verification. It is strictly user-invoked — verification
-# runs only when the user directly asks for it, so this hook never blocks on it.
-# The ledger still RECORDS whether results were written and whether verification
-# fired, as provenance; recording is not enforcing.
-#
-# LOOP SAFETY (the reason Stop gates are dangerous, adopted from
-# planning-with-files v3's five-condition design): this hook blocks only when
-# ALL of the following align —
-#   1. not already continuing from a prior block (stop_hook_active false);
-#   2. the project opted in (docs/analysis/index.yaml or docs/LESSONS.md exists in cwd);
-#   3. the session transcript is readable;
-#   4. that specific obligation hasn't been satisfied/exhausted (per-obligation
-#      state, not one shared marker);
-#   5. a concrete obligation is provably open (patterns below).
-# The block reason always includes an OUT: if the obligation was already met in
-# substance or doesn't apply, say so in one line and stop — never loop.
-#
-# The LESSON gate RE-FIRES as new debugging accumulates without a lesson (capped at 2 nudges/session, and only when the
-# debugging-invocation count has grown since the last nudge) — because a single
-# once-per-session nudge let sessions rack up many debugging passes with zero
-# lessons logged. Its OUT is to write one line to LESSONS.md (the lesson OR a
-# "no-lesson: <why>" note); either ends the nudge, turning a silent skip into a
-# recorded decision.
-#
-# LEDGER: when condition 2 holds, append one JSON line per Stop to
-# .causal-powers/ledger.jsonl (results written? verification fired? debugging
-# fired? lessons touched?) — an append-only audit trail that survives
-# compaction. Add .causal-powers/ to the project .gitignore, or track it as
-# provenance; either is fine.
+# LOOP SAFETY: never blocks when already continuing from a prior block
+# (stop_hook_active true), blocks at most once per user prompt, and the
+# reason always includes an OUT.
 
 set -uo pipefail
 # Kill-switch: CAUSAL_POWERS_DISABLED_HOOKS is a comma-separated list of hook
@@ -87,84 +58,4 @@ if [ -n "$transcript" ] && [ -r "$transcript" ]; then
   fi
 fi
 
-# Opt-in surface: only analysis projects under the discipline. Keyed on
-# docs/analysis/index.yaml (schema v2) FIRST; docs/LESSONS.md is an
-# independent v2 opt-in signal. A lingering root/docs analysis-plan.md (v1)
-# only widens the opt-in for not-yet-migrated projects — it never changes
-# what this gate reads or does; there is no resume-from-it here.
-[ -f "${proj}/docs/analysis/index.yaml" ] || [ -f "${proj}/docs/LESSONS.md" ] || [ -f "${proj}/analysis-plan.md" ] || [ -f "${proj}/docs/analysis-plan.md" ] || exit 0
-[ -n "$transcript" ] && [ -r "$transcript" ] || exit 0
-
-# Signals, from the session transcript (JSONL; one entry per line). Deliverable
-# writes = Write/Edit tool calls whose file_path looks like a results artifact.
-tail_blob="$(tail -c 400000 "$transcript" 2>/dev/null || true)"
-wrote_results=0
-# NB: never use [^\n] in a bracket expression here. POSIX bracket expressions
-# give backslash NO escaping power inside [...] — [^\n] means "not backslash,
-# not the letter n", two literal characters, not "not a newline". BSD grep
-# (macOS, and this hook's own runtime: hooks execute with no LANG/LC_ALL, i.e.
-# the C locale) honors that POSIX reading strictly, so [^\n] silently killed
-# this detector in production (0/62 ledger hits) — every real transcript line
-# has an 'n' somewhere in the ,"input":{ gap between the tool name and
-# file_path (e.g. "input" itself), so the class match broke there every time.
-# GNU grep's glibc regex engine is the trap: in many locales it treats \n
-# inside a bracket expression as the GNU extension it also honors outside
-# one (a real newline escape), so the exact same pattern can look correct in
-# a typical GNU/Linux dev shell and only fail once it reaches this hook's
-# locale-less runtime. Fix: use .* instead (grep is line-based, so .* cannot
-# cross lines here anyway) or [^"]* scoped to the quoted JSON value.
-printf '%s' "$tail_blob" | grep -Eq '"name":[[:space:]]*"(Write|Edit|NotebookEdit)".*"file_path":[[:space:]]*"[^"]*((results?|summary|findings|estimates?|tables?|figures?|report|outputs?|deliverable|writeup|memo)[^"]*\.(md|csv|tex|txt|html|pdf|docx|xlsx|png)|/(output|outputs|results|tables|figures|reports)/[^"]*\.(md|csv|tex|txt|html|pdf|docx|xlsx|png))"' && wrote_results=1
-# verified needs EVIDENCE, not utterance: merely loading result-verification
-# satisfied the old check with zero verification performed. Now the LAST
-# invocation must be followed by at least one Bash tool call (something ran).
-# Limitation, stated honestly: this proves post-invocation execution, not that
-# reconciliation passed — the block text demands the evidence lines themselves.
-verified=0
-ver_line="$(grep -nE '"skill":[[:space:]]*"(causal-powers:)?result-verification"' "$transcript" 2>/dev/null | tail -1 | cut -d: -f1)"
-if [ -n "$ver_line" ]; then
-  tail -n +"$ver_line" "$transcript" 2>/dev/null | grep -Eq '"name":[[:space:]]*"Bash"' && verified=1
-fi
-debug_count="$(grep -Ec '"skill":[[:space:]]*"(causal-powers:)?wrong-number-debugging"' "$transcript" 2>/dev/null || echo 0)"
-debug_count="${debug_count//[!0-9]/}"; debug_count="${debug_count:-0}"
-debugged=0; [ "$debug_count" -ge 1 ] && debugged=1
-lessons_touched=0
-printf '%s' "$tail_blob" | grep -Eq '"name":[[:space:]]*"(Write|Edit)".*"file_path":[[:space:]]*"[^"]*LESSONS\.md"' && lessons_touched=1
-
-# Ledger (append-only; failures never block the session).
-{
-  mkdir -p "${proj}/.causal-powers" 2>/dev/null \
-  && printf '{"ts":"%s","session_id":"%s","event":"stop","wrote_results":%s,"verification_fired":%s,"debugging_fired":%s,"lessons_touched":%s}\n' \
-       "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$session_id" "$wrote_results" "$verified" "$debugged" "$lessons_touched" \
-       >> "${proj}/.causal-powers/ledger.jsonl"
-} 2>/dev/null || true
-
-# Gates — per-obligation, bounded, loop-safe. Emit one block and exit.
-state="${TMPDIR:-/tmp}"
-block() {  # $1 = reason
-  local r="${1//\\/\\\\}"; r="${r//\"/\\\"}"
-  printf '{"decision": "block", "reason": "%s"}\n' "$r"
-  exit 0
-}
-
-# NO results gate. wrote_results / verified are ledger fields only: verification
-# is the user's call, and a hook that blocks on it would be running the skill
-# unasked. Do not re-add a block here.
-
-# Lesson gate — RE-FIRES as NEW debugging accumulates without a lesson, capped at 2
-# nudges/session. The escape hatch is to write ONE line to LESSONS.md — the lesson,
-# OR a "no-lesson: <why it doesn't generalize>" note. Either line flips
-# lessons_touched=1 and ends the nudge, so a silent dismissal becomes a recorded
-# decision rather than a number that quietly never gets a lesson (the ledger showed
-# 5 debugging stops, 0 lessons — this closes that).
-if [ "$debugged" = 1 ] && [ "$lessons_touched" = 0 ]; then
-  lesson_state="${state}/cp-stop-lesson-${session_id}"   # "<nudges> <debug_count_at_last_nudge>"
-  prev_nudges=0; prev_dbg=0
-  [ -f "$lesson_state" ] && read -r prev_nudges prev_dbg < "$lesson_state" 2>/dev/null || true
-  prev_nudges="${prev_nudges//[!0-9]/}"; prev_nudges="${prev_nudges:-0}"
-  prev_dbg="${prev_dbg//[!0-9]/}"; prev_dbg="${prev_dbg:-0}"
-  if [ "$prev_nudges" -lt 2 ] && [ "$debug_count" -gt "$prev_dbg" ]; then
-    printf '%s %s\n' "$((prev_nudges + 1))" "$debug_count" > "$lesson_state" 2>/dev/null || true
-    block "wrong-number-debugging has run ${debug_count}× this session and no lesson is logged. Append ONE line to docs/LESSONS.md — either the lesson (symptom, cause, the check that would have caught it), OR, if this one doesn't generalize, a 'no-lesson: <one-line why>' note. Writing either line satisfies this and stops the nudge; the point is a recorded decision, not silence. Do not loop on this."
-  fi
-fi
 exit 0

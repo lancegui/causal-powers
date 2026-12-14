@@ -162,11 +162,13 @@ it. None is optional, and all of them precede reporting.
 
 ## 3. The permutation-null recipe
 
-The highest-value single check in the discipline — run it first. It detects leakage
-*anywhere* in the harness (features, joins, splits, transforms) without needing to
-know where, because it removes the only legitimate source of signal — the
-relationship between features and label — and asks whether the pipeline still
-performs. If it does, the performance was coming from the plumbing.
+Run it first. It detects leakage in the harness (rows duplicated across folds,
+preprocessing or target encoding fit on the full data) without needing to know where,
+because it removes the relationship between features and label and asks whether the
+pipeline still performs. If it does, the performance was coming from the plumbing.
+It cannot catch a feature that copies the label (target leakage in a column):
+shuffling y breaks that feature's link to the shuffled label too, so the null
+collapses and the check passes. The as-of audit of each feature catches that.
 
 **Recipe.**
 1. **Shuffle the labels** `y` (permute the target across rows), leaving the feature

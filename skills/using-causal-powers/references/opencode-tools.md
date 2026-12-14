@@ -27,7 +27,7 @@ lanes. They are the same thing, not three things:
 | Causal Powers layer | OpenCode / causal-conductor lane | What it does |
 |---|---|---|
 | `explorer` (discovery, read-only) | `explorer` | Finds/reads code and state before a plan is drafted; never dispatched as a `topology.nodes` leaf. |
-| a `topology.nodes` **leaf** dispatch — one `robustness-runner` call | `fixer` | Executes exactly one pre-specified node (one robustness spec, one placebo, one subsample cut, one leaf-node build step), asserts the data contracts, returns a structured result. `robustness-runner` **≡** one leaf-node dispatch — same unit of work, one node per call, never a multi-node prompt. |
+| a `topology.nodes` **leaf** dispatch | `fixer` | Executes exactly one pre-specified node (one robustness spec, one placebo, one subsample cut, one leaf-node build step) and returns a structured result. One node per call, never a multi-node prompt. |
 | a `topology.nodes` **spine** step | `fixer` (sequential, dependency-ordered) | The dependent build/clean/estimate steps that must run in order — still one node per call, just called one after another instead of concurrently. |
 | review / verification pass | `oracle` | Independent review of a fixer's output against source, not against fixer/explorer prose (`analysis-reviewer`, `result-verification`). |
 | repo hygiene before a mutating run | git-/cleanliness-specialist | Preflight checks (`project-organization`) — runs before topology dispatch, not as a node in it. |
@@ -46,10 +46,9 @@ phase-YAML topology, or a phase record still at a bare single spine node.
 
 `executing-analysis-plans` fans **independent** work (the chosen ~3 robustness
 specs, alternative designs, subsample cuts, placebo tests) out to parallel
-subagents, and ships two agents — `robustness-runner` (runs one pre-specified
-spec, asserts the data contracts, returns a structured result — one
-`topology.nodes` leaf per call, see the mapping table above) and
-`analysis-reviewer` (independent silent-failure review). On OpenCode these are
+subagents, each running one pre-specified spec and returning a structured result
+(one `topology.nodes` leaf per call, see the mapping table above), and ships one
+agent, `analysis-reviewer` (independent silent-failure review). On OpenCode these are
 dispatched with the **`task`** tool: it spins up a fresh session for the chosen
 subagent with its own context window (and optionally its own model), so several
 specs run in parallel without colliding.
@@ -110,7 +109,7 @@ The plugin's `hooks/` are Claude-Code-only. On OpenCode:
   `~/.config/opencode/AGENTS.md`
   everywhere; all instruction files are combined. The `--opencode` installer writes
   the managed discipline block into whichever you pick.
-- **Trigger router + skill-chain** (the UserPromptSubmit / PostToolUse backstops)
+- **Trigger router** (the UserPromptSubmit backstop)
   → not needed: OpenCode selects skills from their `description` natively, and each
   skill's own `## When to Use` graph + `## The Process` carry the handoffs.
 - **Claude Code's `plan-resume`/`stop-gate` hooks** (SessionStart/PreCompact/Stop)

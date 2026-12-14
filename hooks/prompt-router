@@ -17,7 +17,7 @@
 
 set -uo pipefail
 # Kill-switch: CAUSAL_POWERS_DISABLED_HOOKS is a comma-separated list of hook
-# names to disable at runtime (e.g. "prompt-router,skill-chain") — the escape
+# names to disable at runtime (e.g. "prompt-router,stop-gate") — the escape
 # hatch when a hook misbehaves, without uninstalling the plugin.
 case ",${CAUSAL_POWERS_DISABLED_HOOKS:-}," in *",prompt-router,"*) exit 0 ;; esac
 

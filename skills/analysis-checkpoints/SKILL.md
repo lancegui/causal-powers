@@ -75,14 +75,14 @@ When you hit one, stop the affected work and present it before using the dispute
 
 ## Choices I made: the block every deliverable reply carries
 
-A reply that delivers a number, table, or figure puts a **Choices I made** block right under its 1–3 sentence answer. One row per choice the request or plan did not specify, and per decision inherited from another output:
+A reply that delivers a number, table, or figure puts a **Choices I made** block right under its 1–3 sentence answer. One row per construction or estimation choice the code made, defaults nobody raised included, and per decision inherited from another output:
 
 | Choice | Used | Alternative(s) | Headline under each | Source |
 |---|---|---|---|---|
 | one value per county | mean over observed years | 2015 cross-section; pooled county-years | median 41 / 63 / 52 visits per 1,000 | open, asked before drawing |
 | rows excluded | none | d3's 380 firms with imputed wages | median firm size 24 / 27 | d3 is local to the wage regression |
 
-Rules: a choice that passes the test above was asked **before** building, and the row says so; a choice below the test is listed, not asked. Fill the numbers: an alternative without its headline is a description, not a disclosure. A one-line methods note ("one observation per county, its mean") does not replace the row. If every choice was specified, the block is one line saying so.
+Rules: a choice that passes the test above was asked **before** building, and the row says so; a choice below the test is listed, not asked. Fill the numbers: an alternative without its headline is a description, not a disclosure. A one-line methods note ("one observation per county, its mean") does not replace the row. A choice the request or plan specified still gets its row.
 
 **Bundle the asks, never the decisions:** gates known at the same moment go in **one approval message** (framing + PAP + Phase-1 roadmap + execution mode), each named separately so the user can approve or redirect each. PAP sign-off covers the Phase-1 roadmap when the PAP already specifies the build steps.
 

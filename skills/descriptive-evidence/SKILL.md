@@ -38,7 +38,7 @@ This is **not** a fork into other skills — one skill at several polish levels.
 
 ## Fix the comparability choices before computing the result
 
-Use the methods preview in `question-framing` to show which comparability rules the analysis will use. Apply already-agreed rules within their scope. Bring any unresolved choice that changes the fact's meaning into the same sign-off, even for a quick trend or plot. If a new choice emerges in execution, follow `analysis-checkpoints` before computing an output that depends on it. Record consequential choices at the code site with the `# why:` convention.
+Use the methods preview in `question-framing` to show which comparability rules the analysis will use. Apply already-agreed rules within their scope. Bring any unresolved choice that changes the fact's meaning into the same sign-off, even for a quick trend or plot. If a new choice emerges in execution, follow `analysis-checkpoints` before computing an output that depends on it.
 
 1. **Denominator.** A count, a level, a rate, a share — of *what*? "Opioid deaths rose" (count) and "the death *rate* rose" (per 100k) can point opposite directions when population moves. Name the denominator and hold it fixed.
 2. **Deflation and normalization reference.** For purchasing-power comparisons, state the deflator (CPI, PCE, a sector index) and base year. For an index or standardized measure, state what supplies the reference value and whether each group uses its own or shares one.

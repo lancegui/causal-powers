@@ -1,6 +1,6 @@
 # Outcome-scoped regression registry
 
-For R/fixest, source `scripts/save-regression-result.R` and call
+Opt-in: use it only when the project or the user asks for a registry. For R/fixest, source `scripts/save-regression-result.R` and call
 `run_fixest_and_register()`. One call fits the regression, derives the
 formula/clustering/weights from the fitted call, stores recoverable evidence,
 and only then advances current.
@@ -11,11 +11,13 @@ Small projects use two generated files:
   and one current pointer per outcome/result family.
 - `docs/analysis/results-archive.rds`: consolidated models, estimates,
   actual source content, predecessors, and experiments keyed by result ID.
+  It never stores the estimation data: each result records the data's hash
+  and the path of the build it came from.
 
 Each current entry includes the outcome group and exact fitted outcome
 expression, treatment, formula, sample, window,
 controls, fixed effects, weights, clustering, estimator, data build, actual
-estimation-data hash, code/output identity, run ID, and change reason. Main and
+estimation-data hash and path, code/output identity, run ID, and change reason. Main and
 supporting families can remain current together.
 
 The helper validates the build hash, required spec, finite estimates, fitted
@@ -67,6 +69,7 @@ current <- yaml::read_yaml("docs/analysis/results.yaml")
 id <- current$outcomes$employment_rate$families[["main-did"]]$current$result_id
 archive <- readRDS("docs/analysis/results-archive.rds")
 bundle <- archive$results[[id]]
-data <- archive$estimation_data[[bundle$metadata$estimation_data_sha256]]
+bundle$estimation_data_path     # rebuild the estimation frame from this build
+bundle$estimation_data_sha256   # digest::digest(frame, "sha256") must match
 code <- bundle$code$content
 ```

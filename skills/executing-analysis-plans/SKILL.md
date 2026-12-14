@@ -47,7 +47,7 @@ When no topology has already decided it, ask the user how they want the shortlis
 
 Recommend **subagent dispatch** for genuinely independent specs (faster, and it isolates each spec's context from yours), but it is the user's call — inline keeps everything in view, which some prefer for a small or delicate run. Make this a real, up-front question, not a silent default.
 
-Once the mode is settled: for **subagent dispatch**, hand each chosen task to the **`robustness-runner`** agent Causal Powers ships — it executes one pre-specified spec, asserts the data contracts, and returns a structured result, stopping if it hits a design decision (superpowers' **`dispatching-parallel-agents`** / **`subagent-driven-development`** cover the mechanics). A `robustness-runner` dispatch **is** one `topology.nodes` leaf-node dispatch, just named differently by layer — one node per call, never a multi-node prompt, the collapse the topology exists to prevent. For **inline**, run the chosen specs one at a time, applying the same data-contract assertions to each.
+Once the mode is settled: for **subagent dispatch**, hand each chosen task to a subagent carrying the brief below — it executes one pre-specified spec and returns a structured result, stopping if it hits a design decision (superpowers' **`dispatching-parallel-agents`** / **`subagent-driven-development`** cover the mechanics). One dispatch **is** one `topology.nodes` leaf node — one node per call, never a multi-node prompt, the collapse the topology exists to prevent. For **inline**, run the chosen specs one at a time.
 
 ## Robustness is an argument, not an inventory
 
@@ -65,8 +65,8 @@ Default to roughly three. This is judgment, not a quota — occasionally a desig
 A parallel subagent is a place for silent errors and silent redesigns to hide, so constrain it:
 
 - **The exact, pre-specified task and its methods** — give the applicable unit, inclusion and missingness rules, outcome and normalization formula, weights, and comparison from the approved plan. Include any relevant standing decision with its scope.
-- **The data contracts to assert** — the same `data-contracts` invariants, so a fanned-out spec can't quietly run on a corrupted subset.
-- **A structured result to return** — coefficient, SE, N, the diagnostics, a pass/fail on its contracts, and the methods applied, including any blocker. This lets you check the result against the plan before assembling it.
+- **The validated dataset, not a fresh build** — the spec runs on the data whose NA map and merge checks already passed upstream, and adds no asserts of its own. A spec that must load raw data fresh is a new ingest boundary and prints the NA map at that load.
+- **A structured result to return** — coefficient, SE, N, the diagnostics, and the methods applied, including any blocker. This lets you check the result against the plan before assembling it.
 - **The checkpoint rule** — if it hits a decision that would change the design, sample, spec, or estimand, it **reports back and stops** rather than resolving it; that decision routes to the user via `analysis-checkpoints`.
 
 ## Between every step: validate, then checkpoint
@@ -121,7 +121,7 @@ When the fan-out completes, assemble the supporting evidence:
 ## The Process
 
 1. **Build / clean / join the dataset → delegate to `data-preparation`** (unless it's a trivial load of one already-clean file); it returns the clean, validated dataset.
-2. **Validate every later spine step + fanned-out spec before trusting a number** → *invoke `data-contracts`*.
+2. **Check every later data boundary before trusting a number** → *invoke `data-contracts`*. Estimation runs add no asserts of their own.
 3. **Fork by design as you estimate** — reduced-form → *invoke `causal-identification`* for the robustness suite; structural → *invoke `structural-estimation`* for recovery reps, starts, and counterfactuals.
 4. **Run/save R regressions through `analysis-state-management`'s registry helper** so successful output and its outcome/family current pointer update together.
 5. **Keep the code minimal and surgical on every write → invoke `analysis-craft`.**

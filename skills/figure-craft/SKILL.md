@@ -103,7 +103,7 @@ Create the selected figure directory if needed. Never save a deliverable figure 
 
 ## The visual self-check — MANDATORY
 
-**You must render the figure to an image file and visually examine it before declaring it done.** "The code ran" is not "the figure is readable." This is the figure equivalent of `result-verification` — you are checking the output, not the code. This applies in every language.
+**You must open the saved figure and visually examine it before declaring it done.** Read the PDF itself; if you need a raster to look at, write it under `tempdir()` and delete it afterwards, never next to the PDF. "The code ran" is not "the figure is readable." This is the figure equivalent of `result-verification` — you are checking the output, not the code. This applies in every language.
 
 After every save, open the file at its intended manuscript or slide size, compare it with neighboring figures, and verify:
 

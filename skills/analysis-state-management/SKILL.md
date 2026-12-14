@@ -14,10 +14,6 @@ that points to the few records needed for the current task.
 **Core rule:** read `docs/analysis/index.yaml` first, then only the records it
 names. Do not read a whole legacy plan file by default.
 
-On OpenCode with causal-conductor installed, the phase contract carries
-additional required fields and binding semantics — see
-`references/conductor-integration.md`.
-
 ## Folder Layout (schema v2)
 
 Use this layout unless the repo already has an equivalent convention:
@@ -56,8 +52,12 @@ read_for_current_task:
   - phases/phase-2-primary-spec.yaml
   - evidence/label-rule-choice.yaml
 latest_handoffs:            # optional
-  robustness-runner: handoffs/robustness-runner_phase-1b_2026-07-08.yaml
+  build-panel: handoffs/build-panel_phase-1b_2026-07-08.yaml
 ```
+
+Keep `index.yaml` under about 40 lines: active work, the next action in one or
+two lines, and the files to read now. `next_action` is not a changelog; history
+goes in a dated file, never appended to `next_action`.
 
 There are no constant pointer keys (`current:`, `decisions:`,
 `artifact_registry:`) — `decisions.yaml` and `artifact_registry.yaml` are
@@ -290,7 +290,7 @@ A subagent handoff should be compact:
 
 ```yaml
 date: 2026-07-08
-agent: robustness-runner
+agent: general-purpose
 phase: phase-1b
 status: complete
 files_touched:

@@ -48,6 +48,14 @@ done
 # on disk (that lingering file is its own red flag, but not this hook's job).
 [ -n "$state_index" ] || [ -n "$legacy_signal" ] || exit 0
 
+# PreCompact: Claude Code uses this hook's stdout as instructions for the
+# compaction summary (it goes to the summarizer, not the model). The
+# SessionStart "compact" entry re-injects the snapshot afterwards.
+if [ "$event" = "PreCompact" ]; then
+  printf 'In the summary, keep the plan pointer (%s), every choice the user settled with its value, and the open questions still waiting on the user. Keep the next step. Drop exploratory detail that the plan files already hold.\n' "${state_index:-$legacy_signal}"
+  exit 0
+fi
+
 escape_for_json() {
   local s="$1"
   s="${s//\\/\\\\}"
@@ -74,17 +82,7 @@ emit() {
 }
 
 if [ -z "$state_index" ]; then
-  if [ "$event" = "PreCompact" ]; then
-    msg="<system-reminder>
-RESUMABILITY - a legacy (v1) plan file exists at ${legacy_signal} and no
-docs/analysis/index.yaml was found. This is a MIGRATE suggestion only — do
-not resume from the legacy file. Before compaction, invoke
-analysis-state-management and migrate it into docs/analysis/ v2 by extraction
-(index.yaml + phases/<id>.yaml with plausibility_threats and topology.nodes),
-then archive the legacy file under docs/analysis/scratch/ or delete it.
-</system-reminder>"
-  else
-    msg="<system-reminder>
+  msg="<system-reminder>
 RESUMABILITY - a legacy (v1) plan file exists at ${legacy_signal} and no
 docs/analysis/index.yaml was found. This is a MIGRATE suggestion only — do
 not resume from the legacy file. Read only the section needed to recover
@@ -92,7 +90,6 @@ current goal/phase/next-action, then invoke analysis-state-management and
 create docs/analysis/index.yaml (schema v2) so future sessions read the index
 instead of rereading the legacy file.
 </system-reminder>"
-  fi
   emit "$event" "$(escape_for_json "$msg")"
 fi
 
@@ -134,17 +131,6 @@ read_list="$(awk '
   in_list && /^[^[:space:]-]/ { exit }
 ' "$state_index" 2>/dev/null | head -5 | paste -sd ', ' -)"
 [ -n "$read_list" ] || read_list="index.yaml only"
-
-if [ "$event" = "PreCompact" ]; then
-  msg="<system-reminder>
-RESUMABILITY - docs/analysis state exists at ${state_index}. Before compaction,
-flush current state now: update index.yaml (updated/active_phase/next_action/
-blockers/read_for_current_task), the active phase YAML, decisions.yaml,
-artifact_registry.yaml, and any run/handoff records. The next session resumes
-from the index, not from the compacted chat summary.
-</system-reminder>"
-  emit "PreCompact" "$(escape_for_json "$msg")"
-fi
 
 decision_line=""
 [ -n "$latest_decision" ] && decision_line="

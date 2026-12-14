@@ -66,13 +66,12 @@ register_regression_result <- function(
   current <- if (file.exists(registry_path)) yaml::read_yaml(registry_path) else
     list(schema_version=1L, data_builds=list(), outcomes=list())
   store <- if (file.exists(store_path)) readRDS(store_path) else
-    list(schema_version=1L, data_builds=list(), estimation_data=list(),
+    list(schema_version=1L, data_builds=list(),
       results=list(), attempted_transitions=list())
   if (is.null(current$data_builds)) current$data_builds <- list()
   if (is.null(current$outcomes)) current$outcomes <- list()
   if (is.null(store$results)) store$results <- list()
   if (is.null(store$data_builds)) store$data_builds <- list()
-  if (is.null(store$estimation_data)) store$estimation_data <- list()
   if (is.null(store$attempted_transitions)) store$attempted_transitions <- list()
   okey <- .rr_slug(outcome); fkey <- .rr_slug(result_family)
   onode <- current$outcomes[[okey]]
@@ -90,8 +89,7 @@ register_regression_result <- function(
   bundle_valid <- function(id) {
     b <- store$results[[id]]
     !is.null(b) && !is.null(b$model) && !is.null(b$code$content) &&
-      nzchar(b$code$content) &&
-      !is.null(store$estimation_data[[b$estimation_data_sha256]])
+      nzchar(b$code$content) && !is.null(b$estimation_data_sha256)
   }
   missing_current <- current_ids[
     !vapply(current_ids, bundle_valid, logical(1))]
@@ -118,7 +116,8 @@ register_regression_result <- function(
   entry <- list(result_id=result_id, run_id=run_id, saved_as=role,
     created_at=created_at, change_reason=change_reason, outcome=outcome,
     result_family=result_family, spec=spec, data_build_id=data_build$id,
-    estimation_data_sha256=estimation_data_sha256, code_sha256=code_sha,
+    estimation_data_sha256=estimation_data_sha256,
+    estimation_data_path=data_build$path, code_sha256=code_sha,
     store_path=store_path, predecessor_result_id=predecessor,
     software=list(R=R.version.string,
       fixest=if (requireNamespace("fixest", quietly=TRUE))
@@ -126,11 +125,10 @@ register_regression_result <- function(
   if (is.null(store$results[[result_id]]))
     store$results[[result_id]] <- list(metadata=entry, data_build_id=data_build$id,
       estimation_data_sha256=estimation_data_sha256,
+      estimation_data_path=data_build$path,
       code=list(path=code_path, sha256=code_sha, content=code_text),
       estimates=estimates, model=model)
   store$data_builds[[data_build$id]] <- data_build
-  if (is.null(store$estimation_data[[estimation_data_sha256]]))
-    store$estimation_data[[estimation_data_sha256]] <- estimation_data
   if (role=="current" && !is.null(predecessor) && predecessor != result_id)
     store$attempted_transitions[[length(store$attempted_transitions)+1L]] <- list(
       outcome=outcome, result_family=result_family, from=predecessor,
@@ -139,8 +137,7 @@ register_regression_result <- function(
   .rr_atomic(store, store_path, function(x,p) saveRDS(x,p),
     function(p) {
       x <- tryCatch(readRDS(p), error=function(e) NULL)
-      !is.null(x) && !is.null(x$results[[result_id]]) &&
-        !is.null(x$estimation_data[[estimation_data_sha256]])
+      !is.null(x) && !is.null(x$results[[result_id]])
     })
   if (role=="experimental")
     return(invisible(list(action="experimental", result_id=result_id,

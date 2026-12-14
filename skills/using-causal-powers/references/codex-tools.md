@@ -18,10 +18,10 @@ skills load natively and trigger off their `description` (or explicit
 ## Subagent fan-out needs multi-agent
 
 `executing-analysis-plans` fans **independent** work (the chosen ~3 robustness
-specs, alternative designs, subsample cuts) out to parallel subagents, and ships
-two agents — `robustness-runner` (runs one pre-specified spec, asserts the data
-contracts, returns a structured result) and `analysis-reviewer` (independent
-silent-failure review). On Codex these are dispatched with `spawn_agent`. Enable
+specs, alternative designs, subsample cuts) out to parallel subagents, each
+running one pre-specified spec and returning a structured result, and ships one
+agent, `analysis-reviewer` (independent silent-failure review). On Codex these
+are dispatched with `spawn_agent`. Enable
 multi-agent in `~/.codex/config.toml`:
 
 ```toml
@@ -42,7 +42,7 @@ The plugin's `hooks/` are Claude-Code-only. On Codex:
 - **Always-on discipline** (the SessionStart injection) → lives in **`AGENTS.md`**
   at the repo root, kept byte-identical to `hooks/session-context.md`, which
   Codex reads automatically.
-- **Trigger router + skill-chain** (the UserPromptSubmit / PostToolUse backstops)
+- **Trigger router** (the UserPromptSubmit backstop)
   → not needed: Codex selects skills from their `description` natively, and each
   skill's own `## When to Use` graph + `## The Process` carry the handoffs.
 - **Claude Code's `plan-resume`/`stop-gate` hooks** (SessionStart/PreCompact/Stop)

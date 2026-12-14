@@ -26,7 +26,7 @@ A project's **`docs/LESSONS.md`** and your **memory** hold its failures and prio
 ## Silent-failure red-lines (bugs that don't throw)
 - Around **every** merge: explicit `by =`; print `nrow` before and after; show duplicated keys (`count(key) %>% filter(n > 1)`) and who didn't match (`anti_join`); tabulate NA in the merged-in columns; reconcile totals to source. These are bare expressions printed at the boundary — not helper functions or assert batteries; `stopifnot` only in a script that runs unattended or to enforce a claim (identical-sample N).
 - A clean run is not a correct number — look at inputs and every intermediate, not just the output.
-- Saving an R regression updates its outcome/family current pointer through the state helper; failures and exact reruns do not.
+- Opted-in regression registry: saving an R regression updates its outcome/family pointer via the state helper, storing the data's hash and path, never the data.
 - Check leakage / train–test overlap before trusting any model metric.
 - No `checks/` directory or test suite; the only committed check artifacts are the phase golden and the model's harness.
 

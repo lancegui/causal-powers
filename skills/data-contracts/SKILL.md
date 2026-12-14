@@ -26,27 +26,24 @@ In software the dangerous bug usually throws — a stack trace, a red test, some
 
 **1. Exploration** (EDA, plotting, trying models). Forcing test-first here is theater — the rule that applies instead: **validate the inputs before trusting any output, and check intermediate results at every step.** Trust nothing you haven't looked at.
 
-**2. Reusable rules** (a cleaning step, metric definition, transform, feature pipeline). Here you *do* know the rule, so real test-first applies: hand-build a tiny fixture with a known answer, write the check, watch it fail, then implement. A metric definition without a test is a rumor.
+**2. Reusable rules** (a cleaning step, metric definition, transform, feature pipeline). Here you *do* know the rule, so write it down once and print the check at the boundary where it applies: the row count, the duplicated keys, the total it must reconcile to. No fixture tests and no test suite.
 
-Most work flows regime 1 → regime 2: explore to *find* the right transform, then *lock it down* as a tested rule. The mistake is staying in regime 1 forever and shipping exploratory code as production.
+Most work flows regime 1 → regime 2: explore to *find* the right transform, then *lock it down* as a written rule. The mistake is staying in regime 1 forever and shipping exploratory code as production.
 
 ## The loop (analytics red-green)
 
 ```
-CONTRACT  →  CHECK IT BITES  →  COMPUTE  →  RECONCILE  →  FREEZE
+CONTRACT  →  COMPUTE  →  RECONCILE  →  FREEZE
 ```
 
 1. **CONTRACT** — Before computing, write down what must be true: row counts, key uniqueness, value ranges, totals that must reconcile, allowed categories, types and units. (See the invariant catalog below.)
-2. **CHECK IT BITES** — Confirm the check actually *fails* on bad data before you trust it: perturb one row to violate the contract, or point it at a known-bad earlier version of the data, and watch the assertion trip. **A check that cannot fail proves nothing** — the analytics form of TDD's "watch the test fail." A row-count assertion that would pass on a broken join isn't protecting you, it's lying to you comfortably; if you've never seen a check go red, you don't know it's testing anything.
-3. **COMPUTE** — Do the transform / aggregation / model.
-4. **RECONCILE** — Run the contract against the result. Reconcile totals back to the source ("do my segment revenues sum to the grand total I started with?"). Mismatch = **stop; route to `wrong-number-debugging`** to bisect to the bad step — don't patch and proceed. And if the "fix" would drop/winsorize/filter rows or move a number the user has already seen, that's a *sample/spec change*, not an autonomous fix → **`analysis-checkpoints`**.
-5. **FREEZE** — At each **phase boundary** (clean dataset built · primary result validated), commit **one golden**: the few headline numbers (row counts, totals, primary coefficient). Re-runs diff against it, so a silently moved number fails loudly. Never one per script, never an `expectations` file or sha256 pin per fixture (see *Check placement* below).
+2. **COMPUTE** — Do the transform / aggregation / model.
+3. **RECONCILE** — Run the contract against the result. Reconcile totals back to the source ("do my segment revenues sum to the grand total I started with?"). Mismatch = **stop; route to `wrong-number-debugging`** to bisect to the bad step — don't patch and proceed. And if the "fix" would drop/winsorize/filter rows or move a number the user has already seen, that's a *sample/spec change*, not an autonomous fix → **`analysis-checkpoints`**.
+4. **FREEZE** — At each **phase boundary** (clean dataset built · primary result validated), commit **one golden**: the few headline numbers (row counts, totals, primary coefficient). Re-runs diff against it, so a silently moved number fails loudly. Never one per script, never an `expectations` file or sha256 pin per fixture (see *Check placement* below).
 
 ## The merge protocol — three lines around every join
 
 More silent analytics disasters come from joins than from anything else, because a join is the one operation that can *change your row count in either direction without erroring*. Every merge gets three lines, written into the pipeline script itself.
-
-(About to hand-write more than a couple of asserts, or facing two-plus joins? Copy `assert_join` and `na_audit` from [`references/contract-helpers.md`](references/contract-helpers.md) instead — one-line calls, pre-tested, terser than free-hand `stopifnot` blocks.)
 
 **1. Cardinality — declare the relationship you expect, then assert it:**
 
@@ -125,17 +122,14 @@ Use the idioms native to each stack rather than bolting on a framework you don't
 |---|---|---|---|
 | Inline assertion | `assert df.shape[0] == n, msg` | `stopifnot(nrow(df) == n)` | `@assert nrow(df) == n msg` |
 | Data contract / schema | `pandera`, `great_expectations`, `pydantic` | `assertr`, `pointblank`, `validate` | `@assert` on `eltype`, `Test`, custom schema check |
-| Unit test (reusable rule) | `pytest` with tiny fixtures | `testthat` | `Test` stdlib (`@test`) |
 | Missing handling to watch | `NaN` vs `None`, `df.isna().sum()` | `NA`, `sum(is.na(x))` | `missing`, `count(ismissing, x)` |
 | Reconcile totals | `assert np.isclose(parts.sum(), total)` | `stopifnot(isTRUE(all.equal(sum(parts), total)))` | `@assert isapprox(sum(parts), total)` |
 
 Use floating-point-aware comparison (`np.isclose` / `all.equal` / `isapprox`) for any reconciliation — exact `==` on floats will betray you.
 
-Past two or more joins, a reconciliation, or a baseline to freeze, don't re-derive helper functions from scratch — copy the canonical prelude for your language from [`references/contract-helpers.md`](references/contract-helpers.md): `assert_join` (declared cardinality + row-count bracket + unmatched-key and merged-in-NA report), `na_audit` (the NA map, at first load), `reconcile`, and `freeze_baseline`/`check_baseline`, in Python, R, Julia, **and Stata** (where `isid`, `merge, assert()`, and `datasignature` are built in).
-
 ## Check placement — a few checks at boundaries, not an inventory
 
-Checks concentrate where silence lives: **ingest** (the NA map, types/units), **every merge** (the three-line protocol), **sample construction** (totals reconcile, the train/test split & leakage check for any model, the golden freeze), and **once at report time** (figures/tables tie to the prose). That is the whole pipeline surface — plus three sanctioned checks that live off the pipeline: regime-2 fixture tests of reusable rules (above), the structural estimator's Monte-Carlo recovery harness (`structural-estimation`), and the frozen eval-harness probe (`predictive-modeling`).
+Checks concentrate where silence lives: **ingest** (the NA map, types/units), **every merge** (the three-line protocol), **sample construction** (totals reconcile, the train/test split & leakage check for any model, the golden freeze), and **once at report time** (figures/tables tie to the prose). That is the whole pipeline surface — plus two sanctioned checks that live off the pipeline: the structural estimator's Monte-Carlo recovery harness (`structural-estimation`), and the frozen eval-harness probe (`predictive-modeling`).
 
 - **Every check names the silent failure it catches.** Can't name one → don't write it.
 - **One check per failure mode — the strongest one.** Prefer the tool's enforcing argument (`validate=`, `relationship=`, `merge, assert()`) over a separate assert; don't stack a dup-key assert, a row-count assert, and a reconcile against the same fan-out. Redundant asserts are the inventory in miniature. And no ceremony: a check is one or two lines in place, not a banner-titled section.
@@ -151,7 +145,6 @@ Checks concentrate where silence lives: **ingest** (the NA map, types/units), **
 - A dataframe headed into a model whose NA map was never tabulated.
 - Reporting a figure you computed but never reconciled against the source.
 - Building step N on top of step N-1's output without having validated step N-1.
-- A check that has never once failed — you don't know it works.
 - Re-running an analysis and not comparing against the last known-good output.
 
 ## Common rationalizations
@@ -165,7 +158,7 @@ Checks concentrate where silence lives: **ingest** (the NA map, types/units), **
 
 ## The Process
 
-1. **Write the contract and watch it bite** — keys, ranges, totals, the NA map at first load, the merge protocol per join; feed it one broken row and confirm the assertion fires before you trust it.
+1. **Write the contract** — keys, ranges, totals, the NA map at first load, the merge protocol per join, each printed as a bare expression at the boundary.
 2. **Compute, then reconcile against the source.** A clean run is not a correct result.
 3. **If a reconciliation / total / cardinality assertion FAILS → STOP and invoke `wrong-number-debugging`** — bisect the pipeline to the exact bad step; do not patch and proceed.
 4. **If the "fix" would drop/filter/winsorize rows, change a join's grain, or move a number the user has already seen → STOP and invoke `analysis-checkpoints`** — that's a sample/spec redesign, not an autonomous bug fix; don't smuggle it in.

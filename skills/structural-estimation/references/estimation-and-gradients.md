@@ -75,15 +75,11 @@ complex-step, which is exact to machine precision) gradient; they should agree t
 many digits. This check is minutes of work and catches the single most common
 silent structural bug.
 
-```python
+```julia
 # gradient check (works for any objective)
-import numpy as np
-def grad_check(obj, analytic_grad, theta, h=1e-6):
-    g_analytic = analytic_grad(theta)
-    g_fd = np.array([(obj(theta + h*e) - obj(theta - h*e))/(2*h)   # central difference
-                     for e in np.eye(len(theta))])
-    # if obj accepts complex input, complex-step is exact: g[i] = obj(theta + 1j*h*e_i).imag / h
-    return np.max(np.abs(g_analytic - g_fd))   # central diff: agree to ~6–8 digits; complex-step: ~machine eps
+using ForwardDiff, LinearAlgebra
+fd_grad(obj, θ; h = 1e-6) = [(obj(θ .+ h .* e) - obj(θ .- h .* e)) / (2h) for e in eachcol(Matrix(I, length(θ), length(θ)))]
+maximum(abs.(ForwardDiff.gradient(obj, θ) .- fd_grad(obj, θ)))   # central diff: agree to ~6-8 digits
 ```
 
 **Automatic differentiation first:** ForwardDiff/Enzyme (Julia) or JAX/PyTorch (Python) deliver machine-precision gradients through most objectives — including fixed-point inner loops via the implicit-function theorem (differentiate the solved system, not the iterations). Verify once against finite differences (the harness below), then rely on it; hand-derive only what AD cannot traverse.
@@ -129,34 +125,18 @@ non-identification (a flat objective). Run it first; keep it as a regression tes
 - No flat axis at θ★, **and** the smallest eigenvalue of the Hessian/Jacobian is bounded away from zero (no ridge).
 - Analytical and finite-difference gradients agree to ~6–8 digits.
 
-**Language-agnostic skeleton** (Python; the shape is the same in R/Julia):
-```python
-def monte_carlo_recovery(true_thetas, sample_sizes, n_seeds, starts):
-    results = []
-    for theta_star in true_thetas:              # 4: across the parameter space
-        for N in sample_sizes:                  # 5: consistency in N
-            ests = []
-            for seed in range(n_seeds):         # 3: sampling distribution
-                data = simulate_from_model(theta_star, N, seed)   # 1
-                cands = [estimate(data, start) for start in starts]  # 2: multistart
-                theta_hat = min(cands, key=lambda c: c.objective).theta
-                ests.append(theta_hat)
-            results.append(summarize(theta_star, N, ests))  # bias, sd, coverage
-    return results
+**Skeleton** (Julia). The reps are `code-style`'s `@everywhere` + `pmap` harness: each rep `k` sets `Random.seed!(k)`, simulates from θ★, estimates from several distant starts, and returns the best θ̂; loop that over θ★ draws and sample sizes. Then the identification surface at θ̂:
+```julia
+# 6a: profile each parameter (catches AXIS flatness only)
+profile(θ, k, grid) = [(v, objective(setindex!(copy(θ), v, k))) for v in grid]   # flat in v: param k not identified
 
-# 6a: identification surface — profile each parameter (catches AXIS flatness only)
-def profile(theta_star, data, k, grid):
-    out = []
-    for v in grid:
-        theta = theta_star.copy(); theta[k] = v
-        out.append((v, objective(theta, data)))   # flat in v ⇒ param k not identified
-    return out
-
-# 6b: ridge check — catches flatness along a COMBINATION the profiles miss
-def ridge_check(H):                      # H = Hessian of the objective (or G'WG for GMM) at θ̂
-    w, V = np.linalg.eigh(H)             # ascending eigenvalues
-    return w[0], V[:, 0]                 # near-zero w[0] ⇒ ridge; V[:,0] names the unidentified combination
+# 6b: ridge check, catches flatness along a COMBINATION the profiles miss
+H = ForwardDiff.hessian(objective, θ̂)      # or G'WG for GMM
+λ, V = eigen(Symmetric(H))
+λ[1], V[:, 1]                               # near-zero λ[1]: ridge; V[:, 1] names the unidentified combination
 ```
+
+Two extra runs: repeat the recovery at the θ̂ you estimated on the real data, and rerun the real estimate at 2× quadrature nodes or simulation draws; a likelihood or θ̂ that moves means the integral is unresolved.
 
 The same harness doubles as the recovery regression test: freeze a `(θ★, seed) →
 θ̂` baseline and re-run it whenever the estimation code changes.
