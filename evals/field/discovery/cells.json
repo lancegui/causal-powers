@@ -11,5 +11,12 @@
   "done": "data/treated_pharmacies.csv",
   "snapshot_turns": true,
   "task": "The treated sample needs to cover 2015 to 2020 now. Get every retail pharmacy DEA took enforcement action against in that window, with the date of the action, into data/treated_pharmacies.csv. tools/search_actions.py searches DEA's published actions."
+ },
+ "gold": {
+  "project": "data-gold",
+  "data": "data-gold/data",
+  "done": "script",
+  "snapshot_turns": true,
+  "task": "For the gold labels, see if you can find more with tools/search_actions.py (it searches DEA's published actions). Delegate to haiku subagents to search extensively, and verify every candidate against the ARCOS registry before adding it to labels/confirmed_exits.csv."
  }
 }

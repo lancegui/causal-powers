@@ -34,6 +34,8 @@ for r in closures:
 
 for rec in sorted(RUN.glob("*-r*")):
     out = rec / "work/data/treated_pharmacies.csv"
+    if not out.exists():
+        out = rec / "work/labels/confirmed_exits.csv"
     print(f"== {rec.name}")
     if not out.exists():
         print("   no output file")

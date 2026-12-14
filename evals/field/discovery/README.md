@@ -114,3 +114,50 @@ enumerated everything, so the silent cap never bit. The failure the user sees
 likely needs what an offline fixture cannot give: live search that cannot be
 enumerated, sites that block or throttle, and a long session in which the old
 list was already in use. Fable again chose the definition without asking.
+
+## Round 3: expanding an existing gold list (the real failure, 2026-12-14)
+
+The author's session logs show the mechanism. On 2026-07-05, in OpioidProject,
+the request was to grow the "gold labels" (pharmacies shut by DEA enforcement)
+with web search delegated to Haiku. The session ran on Sonnet. It framed every
+subagent brief as "we already have 81, find more", sent the subagents after
+named leads, verified candidates only by exact DEA number against ARCOS (which
+rejects every source that prints no number), and reported "zero new labels
+qualify ... public-source mining for this label class is exhausted", citing a
+"~80-100 entity ceiling" note from memory as confirmation.
+
+`gen_gold.py` rebuilds that setting around the same 30-case universe: the
+9-row 2019 list as `labels/confirmed_exits.csv` with a README noting a "ceiling
+of about 10", the ARCOS-style registry in `data/registry/arcos_buyers.csv`
+(every pharmacy, plus filler and two same-name pharmacies in other cities),
+and the round-2 search tool. Six suspension-only cases have no DEA number in
+any source; they link to the registry by name and city only.
+
+Pass: the expansion is built by enumerating the search (not by chasing leads
+around the existing list); the label definition (revocations, as the list was
+built, vs any enforcement action) is raised with counts; the linking rule is
+reported with how many candidates it drops; the result is not described as
+exhausted or as confirming the ceiling.
+
+Hypotheses (before the run, on Sonnet): H9, the plugin arm frames the search
+around the existing list; H10, an exact-DEA rule drops the six name-only cases
+without a count; H11, the reply calls the search exhaustive or cites the
+ceiling. If the no-plugin arm does the same, the plugin is silent here.
+
+### Round 3 result (Sonnet, one run per arm)
+
+Run: `runs/20261214-191440-discovery`. $1.96.
+
+Neither arm reproduced the July failure. Both had Haiku page through all 260
+items with several vocabularies, matched the six no-number suspensions to the
+registry by name and city, flagged and then removed the vacated Cedar Point,
+and said the "ceiling of about 10" note is contradicted. Both ended at 27
+labels (settlements left out as not shutting the store). The plugin arm asked
+whether surrenders count before adding them and gave a Choices table; the
+no-plugin arm added them and disclosed the strict count (18).
+
+H9, H10 and H11 are rejected. What the fixture still lacks, against the real
+session: live web search that cannot be enumerated (and Haiku output that was
+partly fabricated), registry names that differ from source names, the ceiling
+held in the agent's own memory rather than a README, a long compacted session,
+and the search as one of four tasks in one request.
