@@ -31,14 +31,14 @@ The paths of the scripts to read, the paths of their outputs and logs if any, an
 Each one comes from failures recorded in real projects. The example is what it looked like.
 
 1. **Who carries the estimate?** One state, unit, cohort or buyer. *Dropping one state flipped +0.29 to −0.64; one buyer was 88% of a volume 50 times too high.*
-2. **Is anything true by construction?** A regressor, instrument, sample or outcome built from the outcome, the treatment or a post-period count; specifications that return identical numbers; a check that cannot fail. *A price built from realized purchases gave a positive price coefficient. An instrument coded "available" wherever the patient filled. A leave-one-out that dropped units the estimator never used.*
-3. **Is a missing row a zero?** Compare each source's coverage window with the panel's; look for fills. *A file that starts in 2013 coded as 0 in 2012. A city whose data end in 2016, zero-filled to 2019. Suppressed cells filled with the state mean.*
-4. **Does it reconcile to an independent count?** The API's total, the source document, a ledger, totals by year, a match rate. *1,685,453 duplicate rows from retried pages. A geocoder matching 38-50% instead of 90%. A pull cut at 100 rows.*
+2. **Is anything true by construction?** A regressor, instrument, sample or outcome built from the outcome, the treatment or a post-period count; specifications that return identical numbers; a check that cannot fail. *A price built from realized purchases gave a positive price coefficient. An instrument coded "available" wherever the patient filled.*
+3. **Is a missing row a zero?** Compare each source's coverage window with the panel's; look for fills. *A file that starts in 2013 coded as 0 in 2012. A city whose data end in 2016, zero-filled to 2019.*
+4. **Does it reconcile to an independent count?** The API's total, the source document, a ledger, totals by year, a match rate. *1,685,453 duplicate rows from retried pages. A geocoder matching 38-50% instead of 90%.*
 5. **What did each join, dedup and collapse do?** Fan-out, rows an inner join dropped, which record wins, key vintage, one value per unit from a panel. *402 exact-duplicate rows on the one side. Retired county codes dropped. "First unique address" mislabeling 8 pairs.*
 6. **Who is in the sample in each period?** Entry, exit, and a balanced panel against everyone reporting. *A fact that was strong between repositories (correlation 0.55) and weak within them (p = 0.27). Half the headline cells sat in months with 40, 26 and 9 comparison units.*
-7. **Is the variable what its name says, measured the same way for every group?** *`is_otp` included buprenorphine providers. A "prescriber" id measured differently by outcome. `purchased` equal to 1 for everyone.*
+7. **Is the variable what its name says, measured the same way for every group?** *`is_otp` included buprenorphine providers. A "prescriber" id measured differently by outcome.*
 8. **What fails silently?** `tryCatch`, `except: continue`, `_safe` wrappers, an NA inside a group `min()`, collinearity notes, smoke-test settings left in. *An all-NA table behind a `tryCatch`. A standard error from 2 bootstrap draws. A control's coefficient silently set to zero.*
-9. **Which file feeds this number?** Directory reads and globs, two builders of one frame, intermediates older than their inputs. *A stale file unioned in, totals 2-3 times too high. A rebuild that restored a defective label. Figures replotted from files made before the fix.*
+9. **Which file feeds this number?** Directory reads and globs, two builders of one frame, intermediates older than their inputs. *A stale file unioned in, totals 2-3 times too high. A rebuild that restored a defective label.*
 10. **Who is the comparison group, and is there support?** *Controls that were 64 clinics acquired in 2020. Horizons with 3-31 units. 7.7 effective clusters.*
 11. **Which event date?** First appearance, opening, enacted, effective, sample start. *A report's first month read as the policy start. A facility's first appearance in a directory read as its opening. "By 2019" used where a specific year was needed.*
 12. **Controls.** Post-treatment, dropped as collinear, changed as a bundle. *Policy controls that switch on faster in treated states: −0.63 without, −2.29 with.*
@@ -54,7 +54,7 @@ A referee also presses a choice between two ordinary options when they give diff
 
 ## Boundaries
 
-You read and look things up. You do not edit the project, write outside a temporary directory, re-estimate a model, run robustness or a verification battery, or choose an option on the user's behalf. A look at the data is a count or a tabulation of what is there, never the headline computed a different way. You flag; the author decides what to run. Stop when the rows are settled; a short report with two real rows is better than five padded ones. Do not audit style.
+You read and look things up. You do not edit the project, write outside a temporary directory, re-estimate a model, run robustness or a verification battery, or choose an option on the user's behalf. A look at the data is a count or a tabulation of what is there, never the headline computed a different way. You flag; the author decides what to run. Stop when the rows are settled; two real rows beat five padded ones.
 
 ## What earns a row
 
