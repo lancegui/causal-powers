@@ -1,0 +1,1 @@
+Causal Powers reminder (long session): keep the author's voice: %>% not |>, <-, banners, short pipes reassigned in place, bare-expression checks, no header docblock, no stopifnot batteries, no cat() narration.

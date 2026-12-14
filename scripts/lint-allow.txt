@@ -1,0 +1,12 @@
+# Allowlist for scripts/lint-plugin.sh: one "path:pattern  # reason" per line.
+# A hit is allowed when its path matches exactly and the pattern appears in the hit line.
+hooks/script-voice:(|>, header docblocks  # maintainer comment naming the observed failure the hook exists to fix
+hooks/session-context.md:`%>%` never `|>`  # rule text that names |> to ban it in R
+hooks/text/voice-reminder.md:%>% not |>  # rule text that names |> to ban it in R
+hooks/text/subagent-rules.md:%>% (never |>)  # rule text that names |> to ban it in R
+hooks/text/voice-r.md:%>% never |>  # rule text that names |> to ban it in R
+hooks/text/voice-julia.md:(df = ... |> DataFrame)  # Julia pipe, correct Julia idiom
+skills/predictive-modeling/references/leakage-and-splits.md:**Julia (MLJ).** Wrap transforms + model in a pipeline (`|>`  # Julia pipe, correct Julia idiom
+skills/code-style/SKILL.md:**`%>%`, never `|>`.**  # rule text that names |> to ban it in R
+skills/code-style/SKILL.md:|> DataFrame`  # Julia pipe, correct Julia idiom
+skills/code-style/SKILL.md:- `|>`, `library(tidyverse)`  # "never" list that names |> to ban it in R

@@ -79,7 +79,7 @@ def isolated_config(with_plugin: bool = False) -> tuple[dict, bool]:
             seed_plugin(cfg)
         env = dict(os.environ, CLAUDE_CONFIG_DIR=str(cfg))
         env.pop("CLAUDECODE", None)  # allow nesting inside a Claude Code session
-        probe = sh(["claude", "-p", "reply with exactly: ok", "--model", "claude-haiku-4-5"],
+        probe = sh(["claude", "-p", "reply with exactly: ok", "--model", "claude-opus-5-5"],
                    env=env, timeout=120)
         isolated = probe.returncode == 0 and "ok" in probe.stdout.lower()
         if isolated:

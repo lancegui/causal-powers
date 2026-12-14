@@ -271,7 +271,7 @@ if __name__ == "__main__":
     ap.add_argument("--competitors", action="store_true", help="include overlapping superpowers descriptions in --live")
     ap.add_argument("--skill", help="restrict to one skill's eval file")
     ap.add_argument("--sample", type=int, help="cap queries per file in --live")
-    ap.add_argument("--model", default="claude-haiku-4-5", help="--live model")
+    ap.add_argument("--model", default="claude-opus-5-5", help="--live model")
     a = ap.parse_args()
     cases = load_evals(a.skill)
     if not cases:

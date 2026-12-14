@@ -144,8 +144,10 @@ if [ -z "$matches" ]; then
   exit 0
 fi
 
+# the preamble lives in hooks/text/router-preamble.md; a missing file means stay silent
+preamble="$(cat "$(cd "$(dirname "$0")" && pwd)/text/router-preamble.md" 2>/dev/null)" && [ -n "$preamble" ] || exit 0
 context="<system-reminder>
-Causal Powers trigger detected in this prompt. Per the discipline, invoke the matching skill via the Skill tool BEFORE responding — do not free-hand it from memory; the skill files carry checklists you are otherwise working without. If, after invoking, a skill turns out not to fit, you may stand down.
+${preamble}
 
 Matched:
 ${matches}</system-reminder>"

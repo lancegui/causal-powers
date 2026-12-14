@@ -7,7 +7,7 @@
 #
 # Usage:
 #   scripts/optimize-description.sh <skill-name> [model] [max-iterations]
-#   scripts/optimize-description.sh question-framing claude-haiku-4-5 3
+#   scripts/optimize-description.sh question-framing claude-opus-5-5 3
 #
 # Notes:
 # - Eval set = evals/trigger/<skill>.json (the same corpus the trigger CI uses;
@@ -21,7 +21,7 @@
 
 set -euo pipefail
 SKILL="${1:?usage: optimize-description.sh <skill-name> [model] [max-iterations]}"
-MODEL="${2:-claude-haiku-4-5}"
+MODEL="${2:-claude-opus-5-5}"
 ITERS="${3:-3}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 EVAL="${ROOT}/evals/trigger/${SKILL}.json"

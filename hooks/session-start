@@ -22,7 +22,8 @@ fi
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 context_file="${SCRIPT_DIR}/session-context.md"
 
-content=$(cat "$context_file" 2>/dev/null || echo "Causal Powers is installed. Invoke causal-powers:using-causal-powers for the discipline map.")
+# line 1 of the card is an editing comment for maintainers: keep it in the file, do not inject it
+content=$(awk 'NR == 1 && /^<!--/ { next } { print }' "$context_file" 2>/dev/null || echo "Causal Powers is installed. Invoke causal-powers:using-causal-powers for the discipline map.")
 
 # Stale-version warning (cached daily, fail-silent). A session loads skills and
 # hooks once at start, so a stale install silently misses every fix — the exact
