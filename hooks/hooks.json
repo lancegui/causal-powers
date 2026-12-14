@@ -43,7 +43,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/prompt-router\"",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/prompt-nudges\"",
             "async": false
           }
         ]
@@ -73,7 +73,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Write|Edit",
+        "matcher": "Write|Edit|Bash|WebSearch|WebFetch|Agent|Task",
         "hooks": [
           {
             "type": "command",

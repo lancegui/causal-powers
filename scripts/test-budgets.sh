@@ -37,10 +37,31 @@ sa="$(echo '{}' | bash "$ROOT/hooks/subagent-context" | text_of_context)"
 check "subagent-context" "$(printf '%s' "$sa" | wc -w | tr -d ' ')" 550
 check "subagent-context" "$(printf '%s' "$sa" | chars_of)" 9000 chars
 
-# prompt router, a prompt that trips every nudge at once (its longest possible output)
-all="this number looks wrong after the merge; the effect of the policy; drop the outliers; the enforcement date; verify this; blp; prediction; sanity check; analyze this; what's the trend; run all the specs; pre-register; docs/analysis; clean the dataset; clean up the repo; refactor this script; make a figure of it; write a new r script for it"
-pr="$(printf '{"prompt":"%s"}' "$all" | CLAUDE_PLUGIN_ROOT=x bash "$ROOT/hooks/prompt-router" | text_of_context)"
-check "prompt-router, every nudge ($(printf '%s' "$pr" | grep -c '^- causal-powers:') lines)" "$(printf '%s' "$pr" | chars_of)" 9000 chars
+# prompt nudges, a prompt that trips all four at once (their longest possible output)
+all="verify these numbers; this number looks wrong; look up the enforcement date; referee this analysis"
+pr="$(printf '{"session_id":"budget-%s","prompt":"%s"}' "$$" "$all" | TMPDIR="$TMP" CLAUDE_PLUGIN_ROOT=x bash "$ROOT/hooks/prompt-nudges" | text_of_context)"
+check "prompt-nudges, all four ($(printf '%s' "$pr" | grep -c '^Causal Powers:') nudges)" "$(printf '%s' "$pr" | chars_of)" 9000 chars
+
+# every text added in step 4, one source file each: word cap, then character cap
+for f in referee-request:120 referee-stop:120 referee-rows:60 acquisition-card:150 commit-card:150 \
+         nudge-check:80 nudge-wrong-number:80 nudge-looked-up-fact:80 nudge-referee:80; do
+  name="${f%%:*}"; cap="${f##*:}"
+  check "text/${name}.md" "$(wc -w < "$ROOT/hooks/text/${name}.md" | tr -d ' ')" "$cap"
+  check "text/${name}.md" "$(chars_of < "$ROOT/hooks/text/${name}.md")" 9000 chars
+done
+
+# the referee request as injected, with five long pending paths
+sid="budget-$$-ref"; long="$TMP/projects/a-long-project-name/code/02_build_estimation_dataset"
+for i in 1 2 3 4 5; do printf '%s_%s.R\n' "$long" "$i" >> "$TMP/cp-ref-pending-$sid"; done
+t="$(printf '{"session_id":"%s","tool_name":"Bash","tool_input":{"command":"Rscript code/a.R"}}' "$sid" | TMPDIR="$TMP" bash "$ROOT/hooks/script-voice" | text_of_context)"
+check "referee request as injected (5 files)" "$(printf '%s' "$t" | chars_of)" 9000 chars
+for card in WebSearch; do
+  t="$(printf '{"session_id":"budget-%s-acq","tool_name":"%s","tool_input":{"query":"q"}}' "$$" "$card" | TMPDIR="$TMP" bash "$ROOT/hooks/script-voice" | text_of_context)"
+  check "acquisition card as injected" "$(printf '%s' "$t" | chars_of)" 9000 chars
+done
+t="$(printf '{"session_id":"budget-%s-both","tool_name":"Bash","tool_input":{"command":"git commit -m x && Rscript -e \\"library(rvest)\\""}}' "$$" | TMPDIR="$TMP" bash "$ROOT/hooks/script-voice" | text_of_context)"
+check "commit + acquisition cards in one deny" "$(printf '%s' "$t" | wc -w | tr -d ' ')" 300
+check "commit + acquisition cards in one deny" "$(printf '%s' "$t" | chars_of)" 9000 chars
 
 # plan resume, every snapshot field at its 260-character excerpt limit
 mkdir -p "$TMP/pr/docs/analysis/phases"; long="$(printf 'x%.0s' $(seq 1 400))"

@@ -1,0 +1,36 @@
+# Choice patterns for hooks/script-voice: one extended regular expression per line, matched
+# against each normalized line of an analysis script. A line that matches and has not been
+# seen before in the session makes the file pending for the referee. The prefix
+# (^|[^A-Za-z0-9_]) is the word boundary: distinct( does not match n_distinct(, lm( not nlm(.
+# anti_join( is left out on purpose: the voice uses it as the check for who did not match.
+
+# family: sample (who is in the data)
+(^|[^A-Za-z0-9_])filter\(
+(^|[^A-Za-z0-9_])subset\(
+(^|[^A-Za-z0-9_])drop_?na\(
+(^|[^A-Za-z0-9_])dropmissing!?\(
+(^|[^A-Za-z0-9_])na\.omit\(
+(^|[^A-Za-z0-9_])distinct\(
+(^|[^A-Za-z0-9_])drop_duplicates\(
+(^|[^A-Za-z0-9_])(inner_join|semi_join|innerjoin|semijoin)\(
+
+# family: construction (how a measure is built: joins, collapses, missing to zero, logs)
+(^|[^A-Za-z0-9_])(left_join|right_join|full_join|leftjoin|rightjoin|outerjoin|merge)\(
+(^|[^A-Za-z0-9_])summari[sz]e\(
+(^|[^A-Za-z0-9_])groupby\(
+(^|[^A-Za-z0-9_])combine\(
+(^|[^A-Za-z0-9_])complete\(
+(^|[^A-Za-z0-9_])(replace_na|fillna)\(
+(^|[^A-Za-z0-9_])is\.na\([^)]*\)[[:space:]]*,[[:space:]]*0
+\[is\.na\([^]]*\)\][[:space:]]*(<-|=)[[:space:]]*0
+(^|[^A-Za-z0-9_])coalesce\.?\(.*,[[:space:]]*0L?[[:space:]]*\)
+(^|[^A-Za-z0-9_])log(1p)?\.?\(
+
+# family: estimation (the model, its weights and its standard errors)
+(^|[^A-Za-z0-9_])(feols|fepois|feglm|femlm)\(
+(^|[^A-Za-z0-9_])g?lm\(
+(^|[^A-Za-z0-9_])ols\(
+(^|[^A-Za-z0-9_])(att_gt|sunab|ivreg|rdrobust|optimize)\(
+(^|[^A-Za-z0-9_])(xgboost|ranger|glmnet|cv\.glmnet|sklearn)([^A-Za-z0-9_]|$)
+(^|[^A-Za-z0-9_])cluster[[:space:]]*=
+(^|[^A-Za-z0-9_])weights[[:space:]]*=

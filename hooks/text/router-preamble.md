@@ -1,1 +1,0 @@
-Causal Powers trigger detected in this prompt. Per the discipline, invoke the matching skill via the Skill tool BEFORE responding — do not free-hand it from memory; the skill files carry checklists you are otherwise working without. If, after invoking, a skill turns out not to fit, you may stand down.

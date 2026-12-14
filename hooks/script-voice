@@ -1,19 +1,27 @@
 #!/usr/bin/env bash
-# PreToolUse hook (Write|Edit) for the causal-powers plugin: the author's script
-# voice, delivered at the moment a script is written.
+# PreToolUse hook (Write|Edit|Bash|WebSearch|WebFetch|Agent|Task) for the causal-powers plugin: the one
+# entry point for everything delivered before or next to a tool call, so no call is denied twice.
 #
-# WHY THIS EXISTS: code-style loaded in 3 of 124 field-eval sessions, and the
-# scripts came out in the model's own voice (|>, header docblocks, assert
-# batteries, cat() narration). The voice has to be in context when the file is
-# written, not when a skill happens to load. PreToolUse additionalContext lands
-# only after the tool has run, so for the FIRST new script of each language in a
-# session (per agent, so a subagent gets its own) this hook denies the write once
-# and hands the voice back as the reason; the model rewrites and writes again.
-# Edits to an existing file are never denied: the voice arrives as context, and
-# the file's own style wins if the author wrote it. A short reminder re-fires
-# every 10th code write and after each compaction.
+# 1. Voice (Write/Edit of .R .jl .py .Rmd .qmd). WHY THIS EXISTS: code-style loaded in 3 of 124
+#    field-eval sessions, and the scripts came out in the model's own voice (|>, header docblocks,
+#    assert batteries, cat() narration). PreToolUse additionalContext lands only after the tool
+#    has run, so for the FIRST new script of each language in a session (per agent, so a subagent
+#    gets its own) this hook denies the write once and hands the voice back as the reason; the
+#    model rewrites and writes again. Edits to an existing file are never denied. A short
+#    reminder re-fires every 10th code write and once after each compaction.
+# 2. Choices (same writes). A line that matches hooks/text/choice-patterns and has not been seen
+#    in this session makes the file pending. Nothing is denied for it at write.
+# 3. Referee (Bash that runs code, main session only). If files are pending and no referee was
+#    requested this user turn, ask the main model, as context next to the tool result, to
+#    dispatch the referee agent in the background. hooks/prompt-nudges resets the turn marker;
+#    hooks/stop-gate holds the reply if the referee was never dispatched.
+# 4. Cards. Acquisition (first WebSearch/WebFetch, or first run of a script that scrapes or calls
+#    an API) and commit (first git commit) are denied once per compaction epoch per agent; the
+#    retry passes. hooks/session-start counts the epochs.
 #
-# Conventions mirror the other hooks: no jq, always exit 0, kill-switch below.
+# The code is read without jq: the raw payload is split on the literal two characters \n and
+# matched per line. Approximate by design; scripts/test-moments.sh pins the behavior.
+# Conventions mirror the other hooks: no jq, always exit 0, fail open, kill-switch below.
 
 set -uo pipefail
 case ",${CAUSAL_POWERS_DISABLED_HOOKS:-}," in *",script-voice,"*) exit 0 ;; esac
@@ -24,51 +32,179 @@ field() {
     | sed -E 's/.*:[[:space:]]*"([^"]*)"$/\1/'
 }
 tool="$(field tool_name)"
-path="$(field file_path)"
 session_id="$(field session_id)"; session_id="${session_id:-unknown}"
 agent_id="$(field agent_id)"; agent_id="${agent_id:-main}"
-
-case "$path" in
-  *.R|*.r) lang=r ;;
-  *.jl) lang=julia ;;
-  *.py) lang=python ;;
-  *) exit 0 ;;
-esac
-
-# the rule texts live in hooks/text/ (one file per rule); a missing file means stay silent
-text_dir="$(cd "$(dirname "$0")" && pwd)/text"
-voice="$(cat "${text_dir}/voice-${lang}.md" 2>/dev/null)" && [ -n "$voice" ] || exit 0
-choices="$(cat "${text_dir}/choices-in-script.md" 2>/dev/null)" && [ -n "$choices" ] || exit 0
-reminder="$(cat "${text_dir}/voice-reminder.md" 2>/dev/null)" && [ -n "$reminder" ] || exit 0
+agent_type="$(field agent_type)"
+# the referee is a reader: no voice, no cards, no pending work for its own calls
+case "$agent_type" in *referee*) exit 0 ;; esac
 
 tmp="${TMPDIR:-/tmp}"
-state="${tmp}/cp-voice-${session_id}-${agent_id}-${lang}"
-# count code writes per agent; re-fire a short reminder every 10th write and after a compaction
-# (hooks/session-start drops a refresh flag on source=compact), so long sessions keep the voice
-count_file="${tmp}/cp-voice-count-${session_id}-${agent_id}"
-n=$(( $(cat "$count_file" 2>/dev/null || echo 0) + 1 ))
-printf '%s' "$n" > "$count_file" 2>/dev/null || true
-refresh=0
-if [ -f "${tmp}/cp-voice-refresh-${session_id}" ]; then refresh=1; rm -f "${tmp}/cp-voice-refresh-${session_id}"; fi
-[ $((n % 10)) -eq 0 ] && refresh=1
-first=0
-[ -f "$state" ] || { first=1; : > "$state" 2>/dev/null || exit 0; }
-if [ "$first" = 0 ] && [ "$refresh" = 0 ]; then exit 0; fi
+text_dir="$(cd "$(dirname "$0")" && pwd)/text"
+epoch="$(cat "${tmp}/cp-epoch-${session_id}" 2>/dev/null)"
+case "$epoch" in ''|*[!0-9]*) epoch=0 ;; esac
 
 esc() {
   local s="$1"
   s="${s//\\/\\\\}"; s="${s//\"/\\\"}"; s="${s//$'\n'/\\n}"; s="${s//$'\t'/\\t}"
   printf '%s' "$s"
 }
+deny() { printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}\n' "$(esc "$1")"; }
+context() { printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","additionalContext":"%s"}}\n' "$(esc "$1")"; }
 
-if [ "$first" = 0 ]; then
-  ctx="${reminder} ${choices}"
-  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","additionalContext":"%s"}}\n' "$(esc "$ctx")"
-elif [ "$tool" = "Write" ] && [ ! -e "$path" ]; then
-  reason="Causal Powers: before the first new ${lang} script of this session, write it in the author's voice, not yours. ${voice} ${choices} Rewrite the file in this voice and write it again; this notice appears once per session."
-  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}\n' "$(esc "$reason")"
-else
-  ctx="Causal Powers: ${voice} If this file was written by the author, its own style wins over this summary. ${choices}"
-  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","additionalContext":"%s"}}\n' "$(esc "$ctx")"
+# the text of a JSON string field that may hold escaped quotes: everything after the key, up to
+# the first quote that is not escaped (approximate; good enough to match patterns against)
+raw_field() {
+  case "$payload" in *"\"$1\""*) ;; *) return 0 ;; esac
+  printf '%s' "${payload#*\"$1\"}" | sed -E '1s/^[[:space:]]*:[[:space:]]*"//; s/(^|[^\\])"[[:space:]]*[,}].*$/\1/'
+}
+
+# a card is due when this agent has not been given it in the current compaction epoch
+card_due() {
+  local seen; seen="$(cat "${tmp}/cp-card-$1-${session_id}-${agent_id}" 2>/dev/null)"
+  case "$seen" in ''|*[!0-9]*) return 0 ;; esac
+  [ "$seen" -lt "$epoch" ]
+}
+card_mark() { printf '%s' "$epoch" 2>/dev/null > "${tmp}/cp-card-$1-${session_id}-${agent_id}"; }
+
+# deny once with every card this call made due; if a card cannot be marked, deny nothing
+deliver_cards() {
+  local name text all=""
+  for name in "$@"; do
+    text="$(cat "${text_dir}/${name}-card.md" 2>/dev/null)" && [ -n "$text" ] || continue
+    card_mark "$name" || exit 0
+    all="${all:+${all} }${text}"
+  done
+  [ -n "$all" ] && { deny "$all"; exit 0; }
+}
+
+################ agent: the main session dispatched the referee this turn ################
+# read by hooks/stop-gate; the transcript window alone resets at a task notification
+case "$tool" in
+  Agent|Task)
+    [ "$agent_id" = "main" ] && printf '%s' "$payload" | grep -q 'referee' \
+      && { : 2>/dev/null > "${tmp}/cp-ref-dispatched-${session_id}"; }
+    exit 0 ;;
+esac
+
+################ web search and fetch: the acquisition card ################
+case "$tool" in
+  WebSearch|WebFetch)
+    card_due acquisition && deliver_cards acquisition
+    exit 0 ;;
+esac
+
+################ bash: cards, then the referee request ################
+if [ "$tool" = "Bash" ]; then
+  cmd="$(raw_field command)"
+  [ -n "$cmd" ] || exit 0
+  bnd='(^|[;&|(]|\\n|[[:space:]])'
+  runs=0
+  # quoted strings (a commit message, inline -e code) are dropped before looking for a runner
+  printf '%s' "$cmd" | sed -E 's/\\"([^\\]|\\[^"])*\\"//g; '"s/'[^']*'//g" \
+    | grep -Eq "${bnd}(Rscript|R[[:space:]]+(-e|-f|--vanilla|CMD[[:space:]]+BATCH)|julia|python3?|quarto[[:space:]]+render|make)([[:space:]]|\\\\n|;|$)" && runs=1
+  due=""
+  if printf '%s' "$cmd" | grep -Eq "${bnd}git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+commit([[:space:]]|$)"; then
+    card_due commit && due="commit"
+  fi
+  if [ "$runs" = 1 ] && card_due acquisition; then
+    acq='requests\.(get|post|Session)|import requests|httr2?::|library\(httr2?\)|rvest|read_html\(|urllib|httpx|aiohttp|selenium|playwright|scrapy|BeautifulSoup|HTTP\.(get|post|request)|download\.file\(|api_key|API_KEY|tidycensus|fredr|censusapi'
+    cwd="$(field cwd)"; cwd="${cwd:-${PWD:-.}}"
+    hit=0
+    printf '%s' "$cmd" | grep -Eq "$acq" && hit=1
+    while IFS= read -r f; do
+      [ -n "$f" ] || continue
+      case "$f" in /*) ;; *) f="${cwd}/${f}" ;; esac
+      grep -Eq "$acq" "$f" 2>/dev/null && hit=1
+    done <<EOF
+$(printf '%s' "$cmd" | grep -oE "[^[:space:]\\\\\"';&|()]+\.(R|r|py|jl|Rmd|qmd)([^A-Za-z0-9_]|$)" | sed -E 's/[^A-Za-z0-9_]$//')
+EOF
+    [ "$hit" = 1 ] && due="${due:+${due} }acquisition"
+  fi
+  # shellcheck disable=SC2086
+  [ -n "$due" ] && deliver_cards $due
+
+  # the referee: main session only, once per user turn, and only when a choice line is new
+  [ "$runs" = 1 ] || exit 0
+  # the main session ran analysis code this user turn: hooks/stop-gate's Choices gate reads it
+  [ "$agent_id" = "main" ] && { : 2>/dev/null > "${tmp}/cp-turn-code-${session_id}"; }
+  pending="${tmp}/cp-ref-pending-${session_id}"
+  requested="${tmp}/cp-ref-requested-${session_id}"
+  [ -s "$pending" ] && [ ! -e "$requested" ] || exit 0
+  mv "$pending" "$requested" 2>/dev/null || exit 0
+  # a subagent's run makes the referee due for the main session's Stop; the subagent hears nothing
+  [ "$agent_id" = "main" ] || exit 0
+  ask="$(cat "${text_dir}/referee-request.md" 2>/dev/null)" && [ -n "$ask" ] || exit 0
+  files="$(tr -d '\\"' < "$requested" | awk 'NF' | paste -sd ',' - | sed 's/,/, /g')"
+  context "${ask//\{files\}/$files}"
+  exit 0
 fi
+
+################ write and edit: the voice, then the choice lines ################
+case "$tool" in Write|Edit) ;; *) exit 0 ;; esac
+path="$(field file_path)"
+case "$path" in
+  *.R|*.r|*.Rmd|*.rmd|*.qmd) lang=r ;;
+  *.jl) lang=julia ;;
+  *.py) lang=python ;;
+  *) exit 0 ;;
+esac
+
+# the rule texts live in hooks/text/ (one file per rule); a missing file means stay silent
+voice="$(cat "${text_dir}/voice-${lang}.md" 2>/dev/null)" && [ -n "$voice" ] || exit 0
+choices="$(cat "${text_dir}/choices-in-script.md" 2>/dev/null)" && [ -n "$choices" ] || exit 0
+reminder="$(cat "${text_dir}/voice-reminder.md" 2>/dev/null)" && [ -n "$reminder" ] || exit 0
+
+state="${tmp}/cp-voice-${session_id}-${agent_id}-${lang}"
+# count code writes per agent; re-fire a short reminder every 10th write and on this agent's
+# first write after a compaction (the epoch it last wrote in is older than the current one)
+count_file="${tmp}/cp-voice-count-${session_id}-${agent_id}"
+n=$(( $(cat "$count_file" 2>/dev/null || echo 0) + 1 ))
+printf '%s' "$n" 2>/dev/null > "$count_file" || true
+refresh=0
+epoch_file="${tmp}/cp-voice-epoch-${session_id}-${agent_id}"
+last="$(cat "$epoch_file" 2>/dev/null)"
+case "$last" in ''|*[!0-9]*) ;; *) [ "$last" -lt "$epoch" ] && refresh=1 ;; esac
+printf '%s' "$epoch" 2>/dev/null > "$epoch_file" || true
+[ $((n % 10)) -eq 0 ] && refresh=1
+first=0
+[ -f "$state" ] || { first=1; : 2>/dev/null > "$state" || exit 0; }
+
+out=""
+if [ "$first" = 0 ] && [ "$refresh" = 0 ]; then
+  :
+elif [ "$first" = 0 ]; then
+  out="$(context "${reminder} ${choices}")"
+elif [ "$tool" = "Write" ] && [ ! -e "$path" ]; then
+  # denied: the write does not happen, so its choice lines are recorded on the rewrite
+  deny "Causal Powers: before the first new ${lang} script of this session, write it in the author's voice, not yours. ${voice} ${choices} Rewrite the file in this voice and write it again; this notice appears once per session."
+  exit 0
+else
+  out="$(context "Causal Powers: ${voice} If this file was written by the author, its own style wins over this summary. ${choices}")"
+fi
+
+# the main session wrote analysis code this user turn (read by hooks/stop-gate); a .py counts
+# only when it is data code, as in the gate's transcript check
+if [ "$agent_id" = "main" ]; then
+  if [ "$lang" != python ] || printf '%s' "$payload" | grep -Eq 'pandas|numpy|statsmodels|pyfixest|linearmodels|sklearn|polars'; then
+    : 2>/dev/null > "${tmp}/cp-turn-code-${session_id}"
+  fi
+fi
+
+# choice lines: other subagents' writes count (the referee's never reach this point)
+case "$agent_type" in *referee*) ;; *)
+  patterns="${text_dir}/choice-patterns"
+  if [ "$tool" = "Edit" ]; then key=new_string; else key=content; fi
+  seen="${tmp}/cp-ref-seen-${session_id}"
+  new="$(raw_field "$key" | awk '{ gsub(/\\n/, "\n"); print }' \
+    | sed -E 's/\\t/ /g; s/[\\"]//g; s/[[:space:]]*#.*$//; s/[[:space:]]+/ /g; s/^ //; s/ $//' \
+    | grep -Ef <(grep -vE '^[[:space:]]*(#|$)' "$patterns" 2>/dev/null) 2>/dev/null \
+    | sort -u | grep -vxFf <(cat "$seen" 2>/dev/null) 2>/dev/null)"
+  if [ -n "$new" ] && printf '%s\n' "$new" 2>/dev/null >> "$seen"; then
+    pending="${tmp}/cp-ref-pending-${session_id}"
+    grep -qxF "$path" "$pending" 2>/dev/null || printf '%s\n' "$path" 2>/dev/null >> "$pending" || true
+  fi
+  ;;
+esac
+
+[ -n "$out" ] && printf '%s\n' "$out"
 exit 0

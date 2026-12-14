@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# UserPromptSubmit hook for the causal-powers plugin: four nudges that carry their rule, and
+# the start of a new user turn for the referee.
+#
+# WHY THIS EXISTS: the old keyword router named one of 19 skills to load; the nudge almost
+# never changed behavior, and it fired on subagent reports (on 2026-12-14 it matched ten skills
+# on a pasted catalog of incidents). These four carry the rule itself, and match only what the
+# user typed: agent traffic is skipped, and a pasted block (fenced code, a table, quoted or
+# tab-separated lines, a <pasted...> block) is stripped before matching.
+#
+# A typed prompt also clears the per-turn markers (cp-ref-requested, -dispatched, -blocked,
+# cp-turn-code, cp-stop-choices-turn), so a user turn spans any task notifications inside it. Agent traffic
+# does not start a user turn. The kill-switch silences the nudges, not the reset.
+#
+# Conventions mirror the other hooks: no jq, always exit 0.
+
+set -uo pipefail
+
+payload="$(cat 2>/dev/null || true)"
+prompt="$(printf '%s' "$payload" \
+  | sed -nE 's/.*"prompt"[[:space:]]*:[[:space:]]*"(([^"\\]|\\.)*)".*/\1/p' | head -1)"
+[ -z "$prompt" ] && exit 0
+
+# agent traffic and harness-injected shapes are not the user's words
+case "$prompt" in
+  *'<agent-message'*|*'<task-notification'*|*'Another Claude session'*|*'[Subagent hand-back]'*) exit 0 ;;
+esac
+printf '%s' "$prompt" | grep -Eq '^([[:space:]]|\\n|\\r|\\t)*<(ide_[a-z_]+|system-reminder|local-command|command-[a-z-]+)' && exit 0
+
+sid="$(printf '%s' "$payload" | grep -oE '"session_id"[[:space:]]*:[[:space:]]*"[^"]*"' | head -1 | sed -E 's/.*"([^"]*)"$/\1/')"
+tmp="${TMPDIR:-/tmp}"
+for m in cp-ref-requested cp-ref-dispatched cp-ref-blocked cp-turn-code cp-stop-choices-turn; do
+  rm -f "${tmp}/${m}-${sid:-unknown}" 2>/dev/null
+done
+
+case ",${CAUSAL_POWERS_DISABLED_HOOKS:-}," in *",prompt-nudges,"*|*",prompt-router,"*) exit 0 ;; esac
+
+# what the user typed: drop fenced blocks, <pasted...> blocks, table rows, quoted lines and
+# tab-separated lines, then lower-case
+typed="$(printf '%s' "$prompt" | awk '{ gsub(/\\n/, "\n"); print }' | awk '
+  /^[[:space:]]*```/ { fence = !fence; next }
+  /<pasted/ { paste = 1 }
+  paste { if (/<\/pasted/) paste = 0; next }
+  fence { next }
+  /^[[:space:]]*[>|]/ { next }
+  /\\t/ { next }
+  /^\[Pasted text/ { next }
+  { print }' | tr '[:upper:]' '[:lower:]')"
+[ -n "$typed" ] || exit 0
+
+text_dir="$(cd "$(dirname "$0")" && pwd)/text"
+ctx=""
+nudge() { # nudge <regex> <text file>
+  local t
+  printf '%s' "$typed" | grep -Eq "$1" || return 0
+  t="$(cat "${text_dir}/$2" 2>/dev/null)" && [ -n "$t" ] || return 0
+  ctx="${ctx:+${ctx}
+
+}${t}"
+}
+
+nudge "\bre-?verify\b|\bverify\b|check (these|the|this|my|those|our) (numbers?|results?|figures?|estimates?|totals?|counts?|tables?)|double.?check|gut check|\btie out\b|reconcile (this|that|these|the|my|it|them)|reproduce (my|the|this) (result|number|estimate|table|figure)|(that'?s|is that|is this) the (right |correct )?number" \
+  nudge-check.md
+nudge "doesn'?t match|don'?t match|didn'?t match|do not match|too high|too low|off by|can'?t be right|cannot be right|totals? (are|is) off|(number|result|estimate|total|count|coefficient) looks? (wrong|off|odd|weird)|looks wrong|wrong sign|why is (this|it|that) so (high|low|big|small|large)" \
+  nudge-wrong-number.md
+nudge "(look(ing)? up|find|search (for|through)|track down|collect|scrape) .{0,60}\bdates?\b|\b(enforcement|effective|adoption|announcement|closure|filing|approval|suspension|revocation|enactment|passage) dates?\b" \
+  nudge-looked-up-fact.md
+nudge "run (the|a) referee|referee (this|my|the) (analysis|pipeline|script|code|result|number|estimate)|(review|audit) (this|my|the) (analysis|pipeline|script|notebook|code)|sanity.?check (this|the|my) (analysis|pipeline|script|code)|does (this|the) (analysis|pipeline|script) look right" \
+  nudge-referee.md
+
+[ -n "$ctx" ] || exit 0
+esc() {
+  local s="$1"
+  s="${s//\\/\\\\}"; s="${s//\"/\\\"}"; s="${s//$'\n'/\\n}"; s="${s//$'\r'/\\r}"; s="${s//$'\t'/\\t}"
+  printf '%s' "$s"
+}
+if [ -n "${CLAUDE_PLUGIN_ROOT:-}" ] && [ -z "${COPILOT_CLI:-}" ]; then
+  printf '{\n  "hookSpecificOutput": {\n    "hookEventName": "UserPromptSubmit",\n    "additionalContext": "%s"\n  }\n}\n' "$(esc "$ctx")"
+else
+  printf '{\n  "additionalContext": "%s"\n}\n' "$(esc "$ctx")"
+fi
+exit 0

@@ -1,0 +1,1 @@
+A referee ran on this turn's code: answer each of its rows in the reply (ask the user, fix it, or give it a row in Choices I made). When the user answers an ask row, write the answer to docs/LESSONS.md as the user's ruling, so the referee does not ask it again.

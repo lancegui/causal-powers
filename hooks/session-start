@@ -6,17 +6,20 @@
 
 set -euo pipefail
 # Kill-switch: CAUSAL_POWERS_DISABLED_HOOKS is a comma-separated list of hook
-# names to disable at runtime (e.g. "prompt-router,stop-gate") — the escape
+# names to disable at runtime (e.g. "prompt-nudges,stop-gate") — the escape
 # hatch when a hook misbehaves, without uninstalling the plugin.
 case ",${CAUSAL_POWERS_DISABLED_HOOKS:-}," in *",session-start,"*) exit 0 ;; esac
 
 
-# After a compaction, flag the session so hooks/script-voice re-sends its reminder on the
-# next code write (the card is re-injected here; the write-time text is not).
+# After a compaction, start a new epoch: hooks/script-voice gives each card (voice reminder,
+# acquisition, commit) again once in the new epoch (the card is re-injected here; those are not).
 payload="$(cat 2>/dev/null || true)"
 if printf '%s' "$payload" | grep -q '"source"[[:space:]]*:[[:space:]]*"compact"'; then
   sid="$(printf '%s' "$payload" | grep -oE '"session_id"[[:space:]]*:[[:space:]]*"[^"]*"' | head -1 | sed -E 's/.*"([^"]*)"$/\1/' || true)"
-  [ -n "$sid" ] && { : > "${TMPDIR:-/tmp}/cp-voice-refresh-${sid}" 2>/dev/null || true; }
+  sid="${sid:-unknown}"
+  ep="$(cat "${TMPDIR:-/tmp}/cp-epoch-${sid}" 2>/dev/null || true)"
+  case "$ep" in ''|*[!0-9]*) ep=0 ;; esac
+  printf '%s' "$((ep + 1))" 2>/dev/null > "${TMPDIR:-/tmp}/cp-epoch-${sid}" || true
 fi
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"

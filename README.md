@@ -143,9 +143,13 @@ discipline present, makes the chain *fire* reliably, and makes long work resumab
   (`docs/LESSONS.md`) or per user (memory).
 - **Trigger + chain-enforcement hooks** that turn the family from a *map* into a
   *flow that propels*. Every skill ends with an imperative `When to Use` decision
-  graph + `The Process` that invokes the next skill; the hooks back that up — a
-  `UserPromptSubmit` keyword router (`hooks/prompt-router` — matches the prompt field only, skipping harness-injected shapes like task notifications and IDE events; a high-precision
-  backstop) that re-surfaces the right skill on each prompt.
+  graph + `The Process` that invokes the next skill; the hooks back that up. `hooks/prompt-nudges` (`UserPromptSubmit`) adds a
+  short rule when the user's own words ask to check numbers, say a number looks
+  wrong, look up a date, or want a referee read; it ignores agent traffic and
+  pasted blocks. When analysis code with sample, construction or estimation
+  choices not seen before in the session is run, `hooks/script-voice` asks the
+  main model to dispatch the `referee` agent in the background, and the Stop gate
+  holds the reply until the referee has been dispatched and its rows are answered.
 - **A resumability hook** (`hooks/plan-resume`, `SessionStart` + `PreCompact`):
   reads `docs/analysis/index.yaml` and the records it names to resume at the next
   open phase/step, so a long cleaning or estimation effort survives `/clear` and
@@ -168,7 +172,8 @@ discipline present, makes the chain *fire* reliably, and makes long work resumab
   skills.
 - **Evals that measure both halves** (`evals/`, `scripts/`). *Does it fire?* —
   `scripts/eval-triggers.py` runs the trigger corpus (including full
-  payload-shaped cases) through the real `prompt-router` against a committed
+  payload-shaped cases) through the keyword router that `hooks/prompt-nudges` replaced (retired; the
+  baseline is historical) against a committed
   regression baseline, enforces the 1024-char frontmatter cap and the
   `AGENTS.md` sync, and has a `--live` description-matching mode that scores
   contested phrases against expected winners alongside the *competing*

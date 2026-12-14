@@ -1,0 +1,1 @@
+Causal Powers, before this commit. Look at what is staged (git status, git diff --cached --stat). Commit no file over 100 MB and no secret (.env files, keys, tokens, credentials). Raw data stays untouched: never stage a change to, or the deletion of, a file under data/raw. Commit locally only; pushing is the user's call. This notice appears once; run the same command again.
