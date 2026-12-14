@@ -11,6 +11,14 @@ set -euo pipefail
 case ",${CAUSAL_POWERS_DISABLED_HOOKS:-}," in *",session-start,"*) exit 0 ;; esac
 
 
+# After a compaction, flag the session so hooks/script-voice re-sends its reminder on the
+# next code write (the card is re-injected here; the write-time text is not).
+payload="$(cat 2>/dev/null || true)"
+if printf '%s' "$payload" | grep -q '"source"[[:space:]]*:[[:space:]]*"compact"'; then
+  sid="$(printf '%s' "$payload" | grep -oE '"session_id"[[:space:]]*:[[:space:]]*"[^"]*"' | head -1 | sed -E 's/.*"([^"]*)"$/\1/' || true)"
+  [ -n "$sid" ] && { : > "${TMPDIR:-/tmp}/cp-voice-refresh-${sid}" 2>/dev/null || true; }
+fi
+
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 context_file="${SCRIPT_DIR}/session-context.md"
 

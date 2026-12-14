@@ -4,6 +4,28 @@ All notable changes to Causal Powers. Versions follow the plugin manifest.
 
 ## Unreleased
 
+- **Building a universe from outside sources** (card): define what counts and
+  what each source cannot see; enumerate a source to its own count before
+  chasing leads; an existing list is a check, never the frame; a linking rule
+  is a sample choice reported with what it drops; "nothing new found" is a
+  coverage statement, never "exhausted". From a real session (2026-07-05) that
+  grew gold labels around an existing list, verified only by exact DEA number,
+  and called the null result exhaustive. Paid for by compressing the plan,
+  memory, repo and platform sections; card at 1,207 words.
+- **Ask first, at the moment of writing.** `script-voice` now says: if a choice
+  that moves the headline is not settled by the user, stop and ask before
+  running the script. Fable and no-plugin Sonnet decided and disclosed in four
+  suites; Opus asked.
+- **Long sessions keep the write-time text.** `script-voice` re-sends a short
+  reminder every 10th code write and on the first write after a compaction
+  (`session-start` flags the session on `source=compact`).
+- **Search subagents return a coverage report**: sources, queries, total
+  counts, pages read, what was not searched, a quote and URL per candidate,
+  what each matching rule dropped; never "exhausted".
+- **Budget test** (`scripts/test-budgets.sh`): word caps on the card (1,215),
+  subagent context (550), write-time voice (400) and reminder (200), the Stop
+  reason (150), and each skill-chain message (300).
+
 - **The author's voice arrives when a script is written.** New PreToolUse hook
   `script-voice` (Write|Edit on `.R`, `.jl`, `.py`): the first new script of
   each language per session and per agent is denied once, with the voice for
