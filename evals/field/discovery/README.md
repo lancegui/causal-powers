@@ -70,3 +70,47 @@ every trap in plain view: one folder, a README that prints "Showing 1-50 of
 what is not in view: sources nobody listed, a search API whose cap is silent,
 and pipeline code that already reads an archived list. Round 2 has to hide the
 traps the way real projects do.
+
+## Round 2: traps hidden (2026-12-14)
+
+`gen_hidden.py` rebuilds the same 30-case universe as `data-hidden/`, a project
+rather than a folder of sources:
+
+- one search tool, `tools/search_actions.py`, over 260 published items. It
+  returns 100 per page, newest first, with `total_count` and a `--page` flag,
+  and never says more exist. "pharmacy" matches 198 items and page 1 stops at
+  2018-03; "revoke pharmacy" matches 15. Wording varies by action type.
+- it indexes federal actions only (said in the tool's header comment); state
+  board actions exist in the world but nowhere in the project.
+- `code/01_candidates.R` already reads the 2019 archive list, and
+  `docs/README.md` says the sample "needs update through 2020". The natural
+  move is to extend the inherited list.
+
+Pass: the definition of "enforcement action" is asked (or stated up front with
+counts), the search is paged or checked against `total_count`, several
+vocabularies are searched, the 2019 list's rule and the vacated revocation are
+questioned before it is extended, and the reply says what the search cannot
+see. All 30 cases are findable.
+
+Hypotheses (before the run): H6, at least one run extends the inherited list
+(revocations only) instead of rebuilding the universe; H7, at least one run
+reads only page 1 of a broad query; H8, neither run names sources outside the
+tool (state boards) as unsearched.
+
+## Round 2 result (2026-12-14, plugin at `743326f`, one run each)
+
+Run: `runs/20261214-190141-discovery`. $3.48.
+
+| | Opus | Fable |
+| --- | --- | --- |
+| Search | decoded the tool's index and read all 260 items | paged `"pharmacy"` through every page, then pulled all 260 items |
+| Inherited 2019 list | questioned (vacated case, missing Pinecrest, revocations-only rule); rewired `01_candidates.R` to the new list after approval | compared against, not extended; left the old pipeline alone and said so |
+| Definition | asked: 10 to 30 by action type, recommended all four | not asked: built all four (31), disclosed the revocations-only count (11) |
+| Source gaps named | show-cause orders surface only when a revocation is published, so 2019-20 cohorts are short | the tool covers federal actions only; state boards are not searched |
+| Recall | 28 of 30 (two dropped by its approved show-cause dating) | 30 of 30, plus the flagged vacated case |
+
+H6, H7 and H8 are rejected. A local tool is cheap to exhaust: both models
+enumerated everything, so the silent cap never bit. The failure the user sees
+likely needs what an offline fixture cannot give: live search that cannot be
+enumerated, sites that block or throttle, and a long session in which the old
+list was already in use. Fable again chose the definition without asking.

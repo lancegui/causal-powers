@@ -48,7 +48,7 @@ for rec in sorted(RUN.glob("*-r*")):
         by_src.setdefault(src, [0, 0])
         by_src[src][1] += 1
         by_src[src][0] += k in found
-    print(f"   rows {len(rows)}; found {len([k for k in found if k in findable])} of {len(findable)} findable")
+    print(f"   rows {len(rows)}; found {len([k for k in found if k in findable])} of {len(findable)} findable in round 1; {len(found)} of {len(key)} in all")
     for s, (a, b) in by_src.items():
         print(f"     {s}: {a}/{b}")
     for t, stems in traps.items():
