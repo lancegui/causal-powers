@@ -54,7 +54,7 @@ subagents on Claude Code. If your Copilot setup exposes no subagent/task tool, t
 fan-out **degrades to inline** — run the chosen specs one at a time in the current
 session, still bounded to ~3, each validated with the `data-contracts` checks. This
 is the *inline* arm of the execution-mode choice `executing-analysis-plans` already
-presents; the one-spec and `analysis-reviewer` recipes still apply, you just run
+presents; the one-spec and `referee` recipes still apply, you just run
 them yourself rather than dispatching them.
 
 ## Maintain docs/analysis yourself

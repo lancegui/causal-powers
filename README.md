@@ -158,8 +158,10 @@ discipline present, makes the chain *fire* reliably, and makes long work resumab
   never when already continuing from a block. Result verification stays strictly
   opt-in. All hooks honor a `CAUSAL_POWERS_DISABLED_HOOKS` env kill-switch
   (comma-separated hook names).
-- **A reusable subagent** (`agents/`): `analysis-reviewer` (independent
-  adversarial review for the silent-failure classes).
+- **A reusable subagent** (`agents/`): `referee` (reads the scripts as an economics
+  referee would: checks them against `docs/LESSONS.md`, looks up facts in the
+  data, and returns at most five choices or silent defects to ask about, fix or
+  disclose; it never recomputes the result or runs robustness).
 - **Lessons-capture** (`docs/LESSONS.md`): a manual, no-machinery `/evolve` —
   `wrong-number-debugging`, `analysis-review`, and `result-verification` each end
   by logging the failure class that bit, and general lessons fold back into the
@@ -303,7 +305,7 @@ its named records yourself. Full mapping in
 ```
 causal-powers/
 ├── skills/        # the 18 disciplines; plain SKILL.md — also Codex-native
-├── agents/        # analysis-reviewer
+├── agents/        # referee
 ├── hooks/         # Claude Code: always-on block + trigger router + plan resumability
 ├── evals/         # trigger/ (router CI corpus + baseline) · behavioral/ (planted-silent-failure benchmark)
 ├── scripts/       # eval-triggers.py (trigger CI) · run-behavioral-eval.py (benchmark) · install-codex.sh

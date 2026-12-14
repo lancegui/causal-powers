@@ -28,11 +28,11 @@ Start from **`result-verification`'s verification checklist** — reconcile to s
 - **Structural models:** is each parameter's identification stated — what variation or moment moves it? Was the estimator shown to recover known parameters (a Monte-Carlo recovery test), or is a converged optimizer being taken as proof of identification? Is any counterfactual computed by *re-solving equilibrium* rather than holding prices fixed? Is the conduct/distribution assumption flagged as load-bearing and untestable? (Hand off to `structural-estimation`.)
 
 **Prediction models** (when the deliverable is a score / flag / ranking, not an effect — the `predictive-modeling` arm):
-- The class-by-class hunt list — leakage variants, deployment-mismatched splits, tuning-on-test, importance-read-as-causal, proxy labels, missing baselines, anomalous-read-as-guilty — lives in **`agents/analysis-reviewer.md`**, which the reviewer agent carries. Don't restate it here; dispatch the agent (below) or open that file when reviewing inline.
+- The class-by-class hunt list — leakage variants, deployment-mismatched splits, tuning-on-test, importance-read-as-causal, proxy labels, missing baselines, anomalous-read-as-guilty — lives in `predictive-modeling` (the skill for proxy labels, baselines, importance and anomaly flags; `references/leakage-and-splits.md` for leakage and splits). Don't restate it here; open those when reviewing a prediction model.
 
 ## Run it as an independent agent
 
-**For your OWN analysis, pre-ship, dispatching the `analysis-reviewer` agent is
+**For your OWN analysis, pre-ship, dispatching the `referee` agent (`agents/referee.md`) is
 REQUIRED — inline self-review does not satisfy this skill.** You can't supply
 your own independence: the reviewer's value is fresh context hunting what the
 author rationalized, and it returns concrete findings with severity, not a

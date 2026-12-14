@@ -20,7 +20,7 @@ skills load natively and trigger off their `description` (or explicit
 `executing-analysis-plans` fans **independent** work (the chosen ~3 robustness
 specs, alternative designs, subsample cuts) out to parallel subagents, each
 running one pre-specified spec and returning a structured result, and ships one
-agent, `analysis-reviewer` (independent silent-failure review). On Codex these
+agent, `referee` (an economics referee's read of the scripts: choices and silent defects). On Codex these
 are dispatched with `spawn_agent`. Enable
 multi-agent in `~/.codex/config.toml`:
 

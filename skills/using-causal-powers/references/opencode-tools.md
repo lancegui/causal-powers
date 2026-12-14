@@ -29,7 +29,7 @@ lanes. They are the same thing, not three things:
 | `explorer` (discovery, read-only) | `explorer` | Finds/reads code and state before a plan is drafted; never dispatched as a `topology.nodes` leaf. |
 | a `topology.nodes` **leaf** dispatch | `fixer` | Executes exactly one pre-specified node (one robustness spec, one placebo, one subsample cut, one leaf-node build step) and returns a structured result. One node per call, never a multi-node prompt. |
 | a `topology.nodes` **spine** step | `fixer` (sequential, dependency-ordered) | The dependent build/clean/estimate steps that must run in order — still one node per call, just called one after another instead of concurrently. |
-| review / verification pass | `oracle` | Independent review of a fixer's output against source, not against fixer/explorer prose (`analysis-reviewer`, `result-verification`). |
+| review / verification pass | `oracle` | Independent review of a fixer's output against source, not against fixer/explorer prose (`referee`, `result-verification`). |
 | repo hygiene before a mutating run | git-/cleanliness-specialist | Preflight checks (`project-organization`) — runs before topology dispatch, not as a node in it. |
 
 **An approved phase (with a topology) IS the execution-mode consent.** If an
@@ -48,7 +48,7 @@ phase-YAML topology, or a phase record still at a bare single spine node.
 specs, alternative designs, subsample cuts, placebo tests) out to parallel
 subagents, each running one pre-specified spec and returning a structured result
 (one `topology.nodes` leaf per call, see the mapping table above), and ships one
-agent, `analysis-reviewer` (independent silent-failure review). On OpenCode these are
+agent, `referee` (an economics referee's read of the scripts: choices and silent defects). On OpenCode these are
 dispatched with the **`task`** tool: it spins up a fresh session for the chosen
 subagent with its own context window (and optionally its own model), so several
 specs run in parallel without colliding.

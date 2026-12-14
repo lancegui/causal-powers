@@ -236,7 +236,7 @@ Pre-approval writing is the normal path, not an exception:
    `acceptance_checks`, `plausibility_threats`, `topology.nodes`. Independent
    pieces of work are separate nodes from the start.
 2. Route the phase YAML to independent review when the design is high-risk
-   (a fresh reviewing session, or an agent such as `analysis-reviewer`),
+   (a fresh reviewing session, or an agent such as `referee`),
    render a short human-readable summary in chat (the summary is *rendered
    from* the file for the user to read — it is never itself the source of
    truth), and ask the user to approve.
