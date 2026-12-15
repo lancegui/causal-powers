@@ -44,7 +44,7 @@ check "prompt-nudges, all four ($(printf '%s' "$pr" | grep -c '^Causal Powers:')
 
 # every text added in step 4, one source file each: word cap, then character cap
 for f in referee-request:120 referee-stop:120 referee-rows:60 acquisition-card:150 commit-card:150 \
-         author-standards:70 nudge-check:80 nudge-wrong-number:80 nudge-looked-up-fact:80 nudge-referee:80; do
+         author-standards:70 inline-code:100 nudge-check:80 nudge-wrong-number:80 nudge-looked-up-fact:80 nudge-referee:80; do
   name="${f%%:*}"; cap="${f##*:}"
   check "text/${name}.md" "$(wc -w < "$ROOT/hooks/text/${name}.md" | tr -d ' ')" "$cap"
   check "text/${name}.md" "$(chars_of < "$ROOT/hooks/text/${name}.md")" 9000 chars

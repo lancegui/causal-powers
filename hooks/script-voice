@@ -15,7 +15,12 @@
 #    requested this user turn, ask the main model, as context next to the tool result, to
 #    dispatch the referee agent in the background. hooks/prompt-nudges resets the turn marker;
 #    hooks/stop-gate holds the reply if the referee was never dispatched.
-# 4. Cards. Acquisition (first WebSearch/WebFetch, or first run of a script that scrapes or calls
+# 4. Inline code (Bash). Rscript -e, julia -e, python -c, a heredoc or pipe into the
+#    interpreter, and a script created by shell redirection never pass Write/Edit, so no choice
+#    line is recorded and the referee has no file to read. Such a call is denied, every time,
+#    when it reads data or holds a choice line; the reason says to write a temp script and run
+#    that. A shell wrapper (bash run.sh, sbatch) counts as a run.
+# 5. Cards. Acquisition (first WebSearch/WebFetch, or first run of a script that scrapes or calls
 #    an API) and commit (first git commit) are denied once per compaction epoch per agent; the
 #    retry passes. hooks/session-start counts the epochs.
 #
@@ -98,17 +103,49 @@ if [ "$tool" = "Bash" ]; then
   cmd="$(raw_field command)"
   [ -n "$cmd" ] || exit 0
   bnd='(^|[;&|(]|\\n|[[:space:]])'
-  runs=0
+  cwd="$(field cwd)"; cwd="${cwd:-${PWD:-.}}"
   # quoted strings (a commit message, inline -e code) are dropped before looking for a runner
-  printf '%s' "$cmd" | sed -E 's/\\"([^\\]|\\[^"])*\\"//g; '"s/'[^']*'//g" \
-    | grep -Eq "${bnd}(Rscript|R[[:space:]]+(-e|-f|--vanilla|CMD[[:space:]]+BATCH)|julia|python3?|quarto[[:space:]]+render|make)([[:space:]]|\\\\n|;|$)" && runs=1
+  bare="$(printf '%s' "$cmd" | sed -E 's/\\"([^\\]|\\[^"])*\\"//g; '"s/'[^']*'//g")"
+
+  # inline code: -e / -c, a heredoc or pipe into the interpreter, a script made by redirection.
+  # R and Julia are denied when the command reads data or holds a choice line, Python when it
+  # names a data library (python -c is also tooling). No state: the retry must be a file.
+  case "$cmd" in *Rscript*|*julia*|*python*|*"R "*|*.R*|*.r*|*.jl*|*.py*|*.qmd*|*.Rmd*)
+    nb='[^;&|\]*'; rj=0; py=0
+    printf '%s' "$bare" | grep -Eq "${bnd}(Rscript|R)[[:space:]](${nb}[[:space:]])?-e([[:space:]]|\$)|${bnd}julia[[:space:]](${nb}[[:space:]])?(-e|-E|--eval|--print)([[:space:]=]|\$)|${bnd}(Rscript|R|julia)[[:space:]]${nb}<<|[|][[:space:]]*(Rscript|R|julia)([[:space:]]+-[^[:space:];&|]*)*[[:space:]]*(\$|[;&|]|\\\\n)|(>|${bnd}tee[[:space:]]+(-a[[:space:]]+)?)[[:space:]]*[^[:space:];&|<>()]+\\.(R|r|jl|Rmd|rmd|qmd)([[:space:];&|<)]|\\\\n|\$)" && rj=1
+    printf '%s' "$bare" | grep -Eq "${bnd}python3?[[:space:]](${nb}[[:space:]])?-c([[:space:]]|\$)|${bnd}python3?[[:space:]]${nb}<<|[|][[:space:]]*python3?([[:space:]]+-[^[:space:];&|]*)*[[:space:]]*(\$|[;&|]|\\\\n)|(>|${bnd}tee[[:space:]]+(-a[[:space:]]+)?)[[:space:]]*[^[:space:];&|<>()]+\\.py([[:space:];&|<)]|\\\\n|\$)" && py=1
+    hit=0
+    if [ "$rj" = 1 ]; then
+      reads='read[._](csv2?|table|delim|tsv|dta|parquet|feather|rds|excel|xlsx?|fwf|sas|stata|fst|json)|readRDS\(|fread\(|(^|[^A-Za-z0-9_.])load\(|open_dataset|qread\(|vroom\(|haven::|readxl::|CSV\.(read|File)|@load|jldopen|dbGetQuery|dbReadTable'
+      printf '%s' "$cmd" | grep -Eq "$reads" && hit=1
+      [ "$hit" = 0 ] && printf '%s' "$cmd" | awk '{ gsub(/\\n/, "\n"); print }' | sed -E 's/[\\"]//g' \
+        | grep -Eqf <(grep -vE '^[[:space:]]*(#|$)' "${text_dir}/choice-patterns" 2>/dev/null) 2>/dev/null && hit=1
+    fi
+    [ "$py" = 1 ] && printf '%s' "$cmd" | grep -Eq 'pandas|numpy|statsmodels|pyfixest|linearmodels|sklearn|polars' && hit=1
+    if [ "$hit" = 1 ]; then
+      t="$(cat "${text_dir}/inline-code.md" 2>/dev/null)" && [ -n "$t" ] && { deny "$t"; exit 0; }
+    fi ;;
+  esac
+
+  runs=0
+  printf '%s' "$bare" \
+    | grep -Eq "${bnd}(Rscript|R[[:space:]]+(-e|-f|--vanilla|CMD[[:space:]]+BATCH)|julia|python3?|quarto[[:space:]]+render|make|snakemake|sbatch|srun)([[:space:]]|\\\\n|;|$)" && runs=1
+  # a shell wrapper is a run when it submits to SLURM or calls an interpreter
+  if [ "$runs" = 0 ]; then
+    while IFS= read -r f; do
+      [ -n "$f" ] || continue
+      case "$f" in /*) ;; *) f="${cwd}/${f}" ;; esac
+      grep -Eq '^[[:space:]]*(srun[[:space:]]+)?(Rscript|julia|python3?|sbatch|srun)[[:space:]]|^#SBATCH' "$f" 2>/dev/null && runs=1
+    done <<EOF
+$(printf '%s' "$bare" | grep -oE "${bnd}((bash|sh|zsh)[[:space:]]+(-[a-z]+[[:space:]]+)*|\\./)[^[:space:];&|()]+\\.sh" | sed -E 's/^.*[[:space:]]//; s/^(\\\\n|[;&|(])+//')
+EOF
+  fi
   due=""
   if printf '%s' "$cmd" | grep -Eq "${bnd}git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+commit([[:space:]]|$)"; then
     card_due commit && due="commit"
   fi
   if [ "$runs" = 1 ] && card_due acquisition; then
     acq='requests\.(get|post|Session)|import requests|httr2?::|library\(httr2?\)|rvest|read_html\(|urllib|httpx|aiohttp|selenium|playwright|scrapy|BeautifulSoup|HTTP\.(get|post|request)|download\.file\(|api_key|API_KEY|tidycensus|fredr|censusapi'
-    cwd="$(field cwd)"; cwd="${cwd:-${PWD:-.}}"
     hit=0
     printf '%s' "$cmd" | grep -Eq "$acq" && hit=1
     while IFS= read -r f; do

@@ -76,6 +76,70 @@ fires estimation 1 a.py 'from sklearn.linear_model import LassoCV'
 fires estimation 1 a.jl 'res = optimize(θ -> -ll(θ), θ0, BFGS())'
 for l in 'o <- nlm(f, p)' 'save(df, file = \"x.rda\")' 'etable(m)' 'summary(m)' 'x <- calm(y)'; do fires estimation 0 a.R "$l"; done
 
+# idioms outside dplyr: base R and data.table subsets, pandas masks, SQL, dedups, more estimators
+for l in 'df <- df[df$x > 0, ]' 'df <- df[df$state %in% keep, ]' 'df <- df[!is.na(df$y), ]' 'dt <- dt[year >= 2010 & pop > 0]' \
+         'df <- unique(df)' 'df <- df %>% unique()' 'df <- df[!duplicated(df$id), ]' 'df <- df %>% group_by(id) %>% slice(1)' \
+         'df <- df %>% slice_max(year, n = 1, by = id)'; do
+  fires sample 1 a.R "$l"; done
+for l in 'df = df.query(\"year >= 2010\")' 'df = df[df[\"x\"] > 0]' 'df = df.loc[df.x > 0, cols]' 'df = df[df[\"state\"].isin(keep)]'; do fires sample 1 a.py "$l"; done
+for l in 'df = df[df.x .> 0, :]' 'df = unique(df, :id)'; do fires sample 1 a.jl "$l"; done
+for l in 'n <- length(unique(df$id))' 'dt[, flag := x > 0]' 'x[1] <- 5' 'm[i, j] <- 0' 'if (cfg[key] > 0) x <- 1' 'sort(unique(df$state))'; do
+  fires sample 0 a.R "$l"; done
+fires sample 0 a.py 'states = df.state.unique()'
+for l in 'g <- dt[, .(y = sum(y)), by = .(id, year)]' 'g <- aggregate(y ~ id, df, sum)' 'q <- dbGetQuery(con, \"SELECT id FROM t WHERE year > 2010\")' \
+         'df <- df %>% mutate(y = winsorize(y))'; do fires construction 1 a.R "$l"; done
+for l in 'm <- felm(y ~ x | id | 0 | state, df)' 'm <- did2s(df, yname = \"y\")' 'm <- feols(y ~ x, df, vcov = \"hetero\")'; do fires estimation 1 a.R "$l"; done
+fires estimation 1 a.py 'm = sm.OLS(y, X).fit()'
+fires estimation 1 a.jl 'm = reg(df, @formula(y ~ x + fe(id)))'
+
+################ inline code: denied when it reads data or holds a choice line ################
+S=inl1
+run "$SV" "$(write_p $S "$P/code/build.R" 'm <- feols(y ~ w | id, df)')"
+for c in "Rscript -e \\\"df <- readRDS('data/a.rds'); table(df\$x)\\\"" \
+         "Rscript --vanilla -e \\\"summary(lm(y ~ x, mtcars))\\\"" \
+         "R -e \\\"load('a.RData'); nrow(df)\\\"" \
+         "julia -e \\\"using CSV, DataFrames; df = CSV.read('a.csv', DataFrame)\\\"" \
+         "python3 -c \\\"import pandas as pd; print(pd.read_csv('a.csv').shape)\\\"" \
+         "cd /tmp/proj && Rscript - <<'EOF'\\nlibrary(dplyr)\\ndf <- readRDS(\\\"a.rds\\\")\\ndf %>% filter(x > 0) %>% nrow()\\nEOF" \
+         "R --no-save <<EOF\\ndf <- read.csv('a.csv')\\nEOF" \
+         "python3 - <<EOF\\nimport polars as pl\\nEOF" \
+         "echo \\\"summary(lm(y ~ x, readRDS('a.rds')))\\\" | Rscript -" \
+         "cat > /tmp/s.R <<'EOF'\\ndf <- df %>% filter(x > 0)\\nEOF\\nRscript /tmp/s.R" \
+         "cat <<EOF | tee /tmp/s.jl\\ndf = dropmissing(df, :y)\\nEOF"; do
+  run "$SV" "$(bash_p $S "$c")"
+  denied && printf '%s' "$out" | grep -q "temp directory" && ok "inline code denied: ${c%%\\n*}" || bad "inline code denied: ${c%%\\n*}" "$out"
+done
+run "$SV" "$(bash_p $S "Rscript -e \\\"df <- readRDS('data/a.rds')\\\"")"
+denied && ok "inline code is denied again on the same call (the retry must be a file)" || bad "inline code is denied again on the same call (the retry must be a file)"
+[ -s "$ST/cp-ref-pending-$S" ] && [ ! -e "$ST/cp-ref-requested-$S" ] \
+  && ok "a denied inline call changes no state" || bad "a denied inline call changes no state"
+run "$SV" "$(bash_p $S "Rscript -e \\\"x <- readRDS('a.rds')\\\"" agent-gp general-purpose)"
+denied && ok "a subagent's inline code is denied too" || bad "a subagent's inline code is denied too"
+run "$SV" "$(bash_p $S "Rscript -e \\\"x <- readRDS('a.rds')\\\"" agent-ref causal-powers:referee)"
+[ -z "$out" ] && ok "the referee may look a fact up inline" || bad "the referee may look a fact up inline" "$out"
+for c in "Rscript -e \\\"packageVersion('fixest')\\\"" "Rscript -e \\\"renv::restore()\\\"" "python3 -c \\\"import json; print(1)\\\"" \
+         'Rscript code/build.R > logs/build.log 2>&1' 'Rscript code/build.R --engine x' "git commit -m \\\"drop Rscript -e readRDS calls\\\"" \
+         "cat > /tmp/tool.py <<EOF\\nimport json\\nEOF" "grep -n readRDS code/build.R" 'python3 scripts/run.py -c config.yaml'; do
+  run "$SV" "$(bash_p inl2 "$c")"
+  denied && printf '%s' "$out" | grep -q "temp directory" && bad "not inline analysis code: $c" "$out" || ok "not inline analysis code: $c"
+done
+
+################ shell wrappers: a SLURM submission or a wrapper that calls an interpreter is a run ################
+printf '#!/bin/bash\n#SBATCH --time=24:00:00\nmodule load R\nRscript code/build.R\n' > "$P/run.sh"
+printf '#!/bin/bash\necho hello\n' > "$P/tidy.sh"
+for c in 'bash run.sh' 'sbatch run.sh' './run.sh' 'cd /tmp/proj && bash -x run.sh' 'srun Rscript code/build.R' 'snakemake -j4'; do
+  run "$PN" "$(prompt_p wrap1 'next')"
+  run "$SV" "$(write_p wrap1 "$P/code/a.R" "m <- feols(y ~ x$RANDOM, df)")"
+  run "$SV" "$(bash_p wrap1 "$c")"
+  requested && ok "code run: $c" || bad "code run: $c" "$out"
+done
+for c in 'bash tidy.sh' 'cat run.sh' 'chmod +x run.sh'; do
+  run "$PN" "$(prompt_p wrap2 'next')"
+  run "$SV" "$(write_p wrap2 "$P/code/a.R" "m <- feols(y ~ x$RANDOM, df)")"
+  run "$SV" "$(bash_p wrap2 "$c")"
+  [ -z "$out" ] && ok "not a code run: $c" || bad "not a code run: $c" "$out"
+done
+
 ################ referee: request at run, once per turn, only for new choice lines ################
 S=ref1
 SCRIPT='library(dplyr)\nlibrary(fixest)\n\n################ load ################\ndf <- readRDS(\"data/intermediate/panel.rds\")\nnrow(df)\n\n################ join ################\ndf <- df %>% left_join(cw, by = c(\"zip\")) # zip to county\nm <- feols(y ~ x | id + year, df, cluster = ~state)\nggplot(df, aes(year, y)) + labs(x = \"Year\")\nggsave(\"output/fig.pdf\")'

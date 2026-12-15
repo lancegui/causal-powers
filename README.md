@@ -150,6 +150,11 @@ discipline present, makes the chain *fire* reliably, and makes long work resumab
   choices not seen before in the session is run, `hooks/script-voice` asks the
   main model to dispatch the `referee` agent in the background, and the Stop gate
   holds the reply until the referee has been dispatched and its rows are answered.
+  Analysis code that is not a file (`Rscript -e`, `julia -e`, `python -c`, a heredoc
+  or pipe into the interpreter, a script created by shell redirection) is denied when
+  it reads data or holds a choice line: it goes in a temp script, written with the
+  Write tool, so the same checks see it. A shell wrapper (`bash run.sh`, `sbatch`)
+  counts as a run; wrappers are reserved for SLURM submissions.
 - **A resumability hook** (`hooks/plan-resume`, `SessionStart` + `PreCompact`):
   reads `docs/analysis/index.yaml` and the records it names to resume at the next
   open phase/step, so a long cleaning or estimation effort survives `/clear` and

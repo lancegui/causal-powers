@@ -3,6 +3,8 @@
 # seen before in the session makes the file pending for the referee. The prefix
 # (^|[^A-Za-z0-9_]) is the word boundary: distinct( does not match n_distinct(, lm( not nlm(.
 # anti_join( is left out on purpose: the voice uses it as the check for who did not match.
+# unique( after "(" or "." is a count or a listing (length(unique(x)), s.unique()), not a dedup.
+# A comparison inside [ ] counts only before the first comma: dt[, flag := x > 0] builds a column.
 
 # family: sample (who is in the data)
 (^|[^A-Za-z0-9_])filter\(
@@ -13,6 +15,13 @@
 (^|[^A-Za-z0-9_])distinct\(
 (^|[^A-Za-z0-9_])drop_duplicates\(
 (^|[^A-Za-z0-9_])(inner_join|semi_join|innerjoin|semijoin)\(
+(^|[^A-Za-z0-9_(.])unique!?\(
+!duplicated\(
+(^|[^A-Za-z0-9_])(slice(_head|_tail|_min|_max|_sample)?|top_n|sample_n|sample_frac)\(
+\.query\(
+[A-Za-z0-9_.)]\[[^],]*([=!]=|[<>]|%in%|!is\.na\(|complete\.cases\()
+[A-Za-z0-9_.)]\[[^]]*\[[^]]*\][[:space:]]*([=!]=|[<>])
+[A-Za-z0-9_.)]\[.*\.(isin|notna|notnull|between)\(
 
 # family: construction (how a measure is built: joins, collapses, missing to zero, logs)
 (^|[^A-Za-z0-9_])(left_join|right_join|full_join|leftjoin|rightjoin|outerjoin|merge)\(
@@ -25,6 +34,10 @@
 \[is\.na\([^]]*\)\][[:space:]]*(<-|=)[[:space:]]*0
 (^|[^A-Za-z0-9_])coalesce\.?\(.*,[[:space:]]*0L?[[:space:]]*\)
 (^|[^A-Za-z0-9_])log(1p)?\.?\(
+(^|[^A-Za-z0-9_])(aggregate|collap)\(
+\.\(.*\)[[:space:]]*,[[:space:]]*(key)?by[[:space:]]*=
+(^|[^A-Za-z0-9_])(WHERE|GROUP BY|JOIN)[[:space:]]
+(^|[^A-Za-z0-9_])winsori[sz]e
 
 # family: estimation (the model, its weights and its standard errors)
 (^|[^A-Za-z0-9_])(feols|fepois|feglm|femlm)\(
@@ -32,5 +45,7 @@
 (^|[^A-Za-z0-9_])ols\(
 (^|[^A-Za-z0-9_])(att_gt|sunab|ivreg|rdrobust|optimize)\(
 (^|[^A-Za-z0-9_])(xgboost|ranger|glmnet|cv\.glmnet|sklearn)([^A-Za-z0-9_]|$)
-(^|[^A-Za-z0-9_])cluster[[:space:]]*=
+(^|[^A-Za-z0-9_])(felm|lm_robust|plm|reg|did2s|did_imputation|synthdid_estimate|coxph|g?lmer)\(
+(^|[^A-Za-z0-9_])(OLS|WLS|GLM|Logit|Probit|PanelOLS|IV2SLS)\(
+(^|[^A-Za-z0-9_])(cluster|vcov)[[:space:]]*=
 (^|[^A-Za-z0-9_])weights[[:space:]]*=
