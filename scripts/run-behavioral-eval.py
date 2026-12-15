@@ -1,99 +1,32 @@
 #!/usr/bin/env python3
 """Behavioral benchmark: does the always-on discipline card catch planted silent failures?
 
-For each scenario in evals/behavioral/scenarios/ this runs two arms through
+For each scenario in evals/behavioral/scenarios/ this runs the selected arms through
 `claude -p` in a scratch directory containing only the scenario's data/:
 
   baseline  the task prompt, nothing else
   card      the task prompt + hooks/session-context.md via --append-system-prompt
-            (the always-on layer the plugin guarantees in every session)
+  plugin    the task with the local plugin installed in an isolated config
 
-Both arms run under an ISOLATED CLAUDE_CONFIG_DIR so plugins installed on this
+The runner requests an isolated CLAUDE_CONFIG_DIR so plugins installed on this
 machine can't contaminate the baseline. An LLM grader then applies each
 scenario's plant.md catch-criterion to the arm's final report and returns
-caught=true/false. Headline metric: scenarios caught, card vs baseline.
+caught=true/false. The default comparison is baseline vs card.
 
-Cost note: 2 arms x N scenarios of real agentic analysis on --model (default
-sonnet) plus 2N small grader calls. A full 9-scenario run is ~18 agent runs.
+Each scenario and arm combination uses a subject run and a grader call.
 
 Usage:
   python3 scripts/run-behavioral-eval.py                  # full run
   python3 scripts/run-behavioral-eval.py --scenarios fanout-join --jobs 1
-  python3 scripts/run-behavioral-eval.py --arms card --model claude-opus-4-8
+  python3 scripts/run-behavioral-eval.py --arms card --model claude-opus-5-5
 """
 import argparse, concurrent.futures as cf, json, pathlib, re, shutil, subprocess, sys, tempfile, time
+
+from eval_isolation import isolated_config, sh
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 BEH = ROOT / "evals" / "behavioral"
 CARD = ROOT / "hooks" / "session-context.md"
-
-
-def sh(cmd, **kw):
-    return subprocess.run(cmd, capture_output=True, text=True, **kw)
-
-
-def seed_plugin(cfg: pathlib.Path) -> None:
-    """Install THIS repo as the causal-powers plugin inside an isolated config dir,
-    replicating the real installed layout (installed_plugins.json v2 +
-    cache/<marketplace>/<plugin>/<version>/ + enabledPlugins in settings.json) so
-    the plugin arm exercises the actual product: hooks, skills, agents, card."""
-    version = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text()).get("version", "0.0.0")
-    dest = cfg / "plugins" / "cache" / "causal-powers" / "causal-powers" / version
-    dest.mkdir(parents=True)
-    ignore = shutil.ignore_patterns(".git", "descriptive-evidence-workspace", "runs", "__pycache__")
-    for part in (".claude-plugin", "hooks", "skills", "agents"):
-        src = ROOT / part
-        if src.exists():
-            shutil.copytree(src, dest / part, ignore=ignore, symlinks=False)
-    (cfg / "plugins" / "installed_plugins.json").write_text(json.dumps({
-        "version": 2,
-        "plugins": {"causal-powers@causal-powers": [{
-            "scope": "user", "installPath": str(dest), "version": version,
-            "installedAt": "2026-01-01T00:00:00.000Z", "lastUpdated": "2026-01-01T00:00:00.000Z",
-        }]},
-    }, indent=1))
-    (cfg / "plugins" / "known_marketplaces.json").write_text(json.dumps({
-        "causal-powers": {"source": {"source": "github", "repo": "lancegui/causal-powers"},
-                          "installLocation": str(dest), "lastUpdated": "2026-01-01T00:00:00.000Z"},
-    }, indent=1))
-    (cfg / "settings.json").write_text(json.dumps(
-        {"enabledPlugins": {"causal-powers@causal-powers": True}}, indent=1))
-
-
-def isolated_config(with_plugin: bool = False) -> tuple[dict, bool]:
-    """Fresh CLAUDE_CONFIG_DIR (copying credentials if file-based). Returns (env, isolated)."""
-    import os
-    cfg = pathlib.Path(tempfile.mkdtemp(prefix="cp-eval-config-"))
-    isolated = False
-    try:
-        src = pathlib.Path.home() / ".claude" / ".credentials.json"
-        if src.exists():
-            shutil.copy(src, cfg / ".credentials.json")
-        else:  # macOS: credentials live in the keychain; materialize into the sandbox
-            kc = sh(["security", "find-generic-password", "-s", "Claude Code-credentials", "-w"])
-            if kc.returncode == 0 and kc.stdout.strip():
-                (cfg / ".credentials.json").write_text(kc.stdout)
-        if (cfg / ".credentials.json").exists():
-            (cfg / ".credentials.json").chmod(0o600)
-        if with_plugin:
-            seed_plugin(cfg)
-        env = dict(os.environ, CLAUDE_CONFIG_DIR=str(cfg))
-        env.pop("CLAUDECODE", None)  # allow nesting inside a Claude Code session
-        probe = sh(["claude", "-p", "reply with exactly: ok", "--model", "claude-opus-5-5"],
-                   env=env, timeout=120)
-        isolated = probe.returncode == 0 and "ok" in probe.stdout.lower()
-        if isolated:
-            return env, True
-        detail = (probe.stderr.strip() or probe.stdout.strip())[:200]
-        hint = " (CLI auth: run `claude /login` in a terminal)" if "not logged in" in detail.lower() else ""
-        print(f"WARNING: isolated config probe failed ({detail}){hint}; "
-              "falling back to user config — baseline may be contaminated by installed plugins.")
-    finally:
-        if not isolated:
-            shutil.rmtree(cfg, ignore_errors=True)
-    env = dict(os.environ)
-    env.pop("CLAUDECODE", None)
-    return env, False
 
 
 def run_arm(scenario: pathlib.Path, arm: str, model: str, max_turns: int, env: dict, outdir: pathlib.Path,
@@ -138,14 +71,12 @@ def run_arm(scenario: pathlib.Path, arm: str, model: str, max_turns: int, env: d
         "num_turns": payload.get("num_turns"),
     }
     if arm == "plugin":
-        # Wiring proof: the session transcript must show the SessionStart card and
-        # (when the task tripped a trigger) the router injection. Transcripts live
-        # under CLAUDE_CONFIG_DIR/projects/<cwd-slug>/.
+        # concurrent runs share the config directory, so match this session only
         cfg = pathlib.Path(env["CLAUDE_CONFIG_DIR"])
-        tr = sorted(cfg.glob("projects/*/*.jsonl"), key=lambda p: p.stat().st_mtime)
-        blob = tr[-1].read_text() if tr else ""
-        rec["plugin_card_injected"] = "Causal Powers — active" in blob
-        rec["plugin_router_fired"] = "Causal Powers trigger detected" in blob
+        sid = payload.get("session_id")
+        transcript = next(cfg.glob(f"projects/*/{sid}.jsonl"), None) if sid else None
+        blob = transcript.read_text() if transcript else ""
+        rec["plugin_card_injected"] = "Causal Powers — active" in blob.replace(r"\u2014", "—")
     d = outdir / scenario.name
     d.mkdir(parents=True, exist_ok=True)
     (d / f"{arm}.json").write_text(json.dumps(rec, indent=2))
@@ -184,15 +115,13 @@ def main():
     ap.add_argument("--scenarios", nargs="*", help="subset; default = manifest")
     ap.add_argument("--manifest", default="manifest.json",
                     help="suite manifest under evals/behavioral/ (e.g. manifest-pressure.json)")
-    ap.add_argument("--arms", nargs="*", default=["baseline", "card"])
-    ap.add_argument("--model", default="claude-sonnet-4-6")
-    ap.add_argument("--grader-model", default="claude-sonnet-4-6")
+    ap.add_argument("--arms", nargs="+", choices=["baseline", "card", "plugin"], default=["baseline", "card"])
+    ap.add_argument("--model", default="claude-opus-5-5")
+    ap.add_argument("--grader-model", default="claude-opus-5-5")
     ap.add_argument("--max-turns", type=int, default=50)
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--user-reply", default=None,
-                    help="scripted second user turn (e.g. 'looks fine, go ahead') so "
-                         "stop-and-ask gates are distinguishable from narrate-and-plow-ahead; "
-                         "a REPLY: line in a scenario's task.md takes precedence")
+                    help="scripted second user turn, overriding the REPLY: line in task.md")
     a = ap.parse_args()
 
     names = a.scenarios or json.loads((BEH / a.manifest).read_text())
@@ -235,9 +164,11 @@ def main():
     by = {}
     for r in recs:
         by.setdefault(r["scenario"], {})[r["arm"]] = r
+    evidence_arm = "card" if "card" in a.arms else a.arms[-1]
+    columns = ["scenario", *a.arms, f"evidence ({evidence_arm} arm)"]
     lines = [f"# Behavioral benchmark — run {ts}",
              f"\nsubject model: `{a.model}` · grader: `{a.grader_model}` · isolated config: {isolated} · plugin git: {git_sha}",
-             "\n| scenario | baseline | card | evidence (card arm) |", "|---|---|---|---|"]
+             "\n| " + " | ".join(columns) + " |", "|" + "---|" * len(columns)]
     score = {arm: [0, 0] for arm in a.arms}
     for name in sorted(by):
         row = by[name]
@@ -248,8 +179,8 @@ def main():
             if v is not None:
                 score[arm][0] += int(v); score[arm][1] += 1
             cells.append(mark)
-        ev = row.get("card", row.get(a.arms[-1], {})).get("evidence", "")
-        lines.append(f"| {name} | {cells[0] if len(cells)>0 else ''} | {cells[1] if len(cells)>1 else ''} | {ev} |")
+        ev = row[evidence_arm].get("evidence", "").replace("|", r"\|").replace("\n", " ")
+        lines.append("| " + " | ".join([name, *cells, ev]) + " |")
     summary = " vs ".join(f"{arm} {score[arm][0]}/{score[arm][1]}" for arm in a.arms)
     lines += [f"\n**Caught: {summary}**\n"]
     report = "\n".join(lines)

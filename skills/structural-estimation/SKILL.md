@@ -74,7 +74,7 @@ Recovery proves the algorithm, not the model. Before any counterfactual:
 
 - Re-solve the equilibrium under the changed primitives: Bertrand prices after a merger, the dynamic program after a subsidy, the entry game after a cost change, the bid function after a new reserve, search and pricing after a search-cost cut.
 - One scenario per mechanism the model adds over reduced form. Change that primitive, hold the rest, re-solve, read the difference. Each scenario names its mechanism, the primitive changed, the result in welfare or other interpretable units, and the assumption it leans on hardest.
-- When that assumption is shaky, rerun across its plausible range (conduct, discount factor, the consideration form, θ drawn from its estimated distribution) and report the envelope.
+- When that assumption is shaky, propose its plausible range (conduct, discount factor, the consideration form, θ drawn from its estimated distribution) as one of the approved robustness checks, and report the envelope once it has run.
 - An implausible counterfactual is traced to a data step first, then to the model.
 
 ## The model is the user's choice

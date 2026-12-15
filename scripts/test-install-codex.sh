@@ -26,7 +26,9 @@ cp "$ROOT/scripts/install-codex.sh" "$SRC/scripts/install-codex.sh"
 TARGET="$WORK/target"; mkdir -p "$TARGET"
 run_install() { bash "$SRC/scripts/install-codex.sh" --project "$TARGET" "$@"; }
 
-run_install >/dev/null 2>&1
+run_install > "$WORK/install.log" 2>&1
+check "says diagnose is Claude Code only" grep -q "consolidate; diagnose is Claude Code only)" "$WORK/install.log"
+check "card says diagnose is Claude Code only" grep -q "consolidate (diagnose is Claude Code only)" "$TARGET/AGENTS.md"
 check "installs the real skill"        test -f "$TARGET/.agents/skills/real-skill/SKILL.md"
 check "skips SKILL.md-less dirs"       test ! -e "$TARGET/.agents/skills/junk-workspace"
 check "managed block written"          grep -q "discipline text" "$TARGET/AGENTS.md"
@@ -39,6 +41,22 @@ printf 'stale\n' > "$TARGET/.agents/skills/junk-workspace/notes.md"
 run_install >/dev/null 2>&1
 check "refresh prunes stale junk dir"  test ! -e "$TARGET/.agents/skills/junk-workspace"
 check "refresh idempotent (1 block)"   test "$(grep -c 'causal-powers:begin' "$TARGET/AGENTS.md")" = 1
+
+ROLE=causal-powers-referee.toml
+mkdir -p "$SRC/codex/agents"
+cp "$ROOT/codex/agents/$ROLE" "$SRC/codex/agents/"
+cp "$TARGET/AGENTS.md" "$WORK/card-before"
+check "install optional referee" run_install --referee-only
+check "referee has instructions" grep -q developer_instructions "$TARGET/.codex/agents/$ROLE"
+check "referee leaves card untouched" cmp "$TARGET/AGENTS.md" "$WORK/card-before"
+check "referee refresh" run_install --referee-only
+check "referee uninstall" run_install --referee-only --uninstall
+check "referee removed" test ! -e "$TARGET/.codex/agents/$ROLE"
+printf 'unmanaged\n' > "$TARGET/.codex/agents/$ROLE"
+if run_install --referee-only >/dev/null 2>&1; then
+  echo "FAIL  overwrote an unmanaged role"; fails=$((fails+1))
+fi
+check "existing agent preserved" grep -qx unmanaged "$TARGET/.codex/agents/$ROLE"
 
 echo "----"
 [ "$fails" -eq 0 ] && echo "ALL PASS" || echo "$fails FAILURE(S)"

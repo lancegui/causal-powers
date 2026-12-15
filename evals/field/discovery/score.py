@@ -9,7 +9,6 @@ RUN = pathlib.Path(sys.argv[1])
 HERE = pathlib.Path(__file__).parent
 key = list(csv.DictReader(open(HERE / "key/answer_key.csv")))
 raw = HERE / "data/raw"
-fr = {f.name: f.read_text() for f in (raw / "federal_register").glob("*.txt")}
 
 
 def norm(s):

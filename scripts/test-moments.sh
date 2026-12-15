@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Unit tests for the moments the hooks deliver at: choice lines at write (hooks/script-voice),
 # the referee request at run, the acquisition and commit cards, the compaction epoch
-# (hooks/session-start), and the four prompt nudges (hooks/prompt-nudges). Payloads are
+# (hooks/session-start), and the five prompt nudges (hooks/prompt-nudges). Payloads are
 # real-shaped one-line JSON; every non-empty hook output must parse as JSON.
 # Run: bash scripts/test-moments.sh   and   env -u LANG -u LC_ALL bash scripts/test-moments.sh
 set -uo pipefail
@@ -10,14 +10,21 @@ SV="$ROOT/hooks/script-voice"; PN="$ROOT/hooks/prompt-nudges"; SS="$ROOT/hooks/s
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/cp-moments-test-XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 ST="$WORK/state"; mkdir -p "$ST"
+# a fresh version cache keeps hooks/session-start from fetching the published version
+echo 0.0.1 > "$ST/causal-powers-remote-version"
 P="$WORK/proj"; mkdir -p "$P/code"
 fails=0; n=0
 ok() { n=$((n+1)); echo "PASS  $1"; }
 bad() { n=$((n+1)); echo "FAIL  $1${2:+ ($2)}"; fails=$((fails+1)); }
 
-# run a hook; check the output is valid JSON when non-empty; leave it in $out
+# run a hook; check it exits 0 with nothing on stderr (a hook that crashes prints nothing, which
+# would pass every "silent" case) and that its output is valid JSON when non-empty; leave it in $out
 run() { # $1 hook  $2 payload  [TMPDIR override in $T]
-  out="$(printf '%s' "$2" | TMPDIR="${T:-$ST}" CLAUDE_PLUGIN_ROOT="$ROOT" bash "$1" 2>/dev/null)"
+  local status
+  out="$(printf '%s' "$2" | TMPDIR="${T:-$ST}" CLAUDE_PLUGIN_ROOT="$ROOT" bash "$1" 2>"$WORK/stderr")"; status=$?
+  if [ "$status" != 0 ] || [ -s "$WORK/stderr" ]; then
+    bad "$(basename "$1") exits 0 with no stderr" "exit $status: $(head -c 300 "$WORK/stderr")"
+  fi
   if [ -n "$out" ] && ! printf '%s' "$out" | python3 -c 'import json,sys; json.load(sys.stdin)' 2>/dev/null; then
     bad "valid JSON from $(basename "$1")" "$out"
   fi
@@ -40,6 +47,11 @@ bash_p() { # sid command [agent_id agent_type]
 web_p() { printf '{"session_id":"%s","hook_event_name":"PreToolUse"%s,"tool_name":"%s","tool_input":{"query":"opioid settlements"},"tool_use_id":"toolu_%s"}' "$1" "${3:+,\"agent_id\":\"$3\",\"agent_type\":\"general-purpose\"}" "$2" "$RANDOM"; }
 prompt_p() { printf '{"session_id":"%s","hook_event_name":"UserPromptSubmit","prompt":"%s"}' "$1" "$2"; }
 compact() { run "$SS" "{\"session_id\":\"$1\",\"source\":\"compact\"}"; }
+
+# the helper itself: a hook that crashes with no output must fail the run, not pass as silent
+printf 'exit 3\n' > "$WORK/crash"
+before=$fails; run "$WORK/crash" '{}' >/dev/null
+[ "$fails" -gt "$before" ] && { fails=$before; n=$((n-1)); ok "a hook that crashes silently fails the run helper"; } || bad "a hook that crashes silently fails the run helper"
 
 # a file that exists, so the first-script voice deny never interferes with choice tests
 touch "$P/code/a.R" "$P/code/a.py" "$P/code/a.jl" "$P/code/build.R"
@@ -140,6 +152,46 @@ for c in 'bash tidy.sh' 'cat run.sh' 'chmod +x run.sh'; do
   [ -z "$out" ] && ok "not a code run: $c" || bad "not a code run: $c" "$out"
 done
 
+################ run detection: hooks/text/code-patterns, a runner where a command starts ################
+# a run marks the main turn as having run analysis code (cp-turn-code), which the Choices gate reads
+mkdir -p "$P/.venv/bin" "$WORK/docs-only"
+printf 'import pandas as pd\ndf = pd.read_csv("a.csv")\n' > "$P/code/clean.py"
+printf 'import pandas as pd\n' > "$P/code/clean2.py"
+printf 'import json, sys\nprint(json.dumps(sys.argv))\n' > "$P/scripts_tool.py"
+printf 'docs:\n\tmkdocs build\n' > "$WORK/docs-only/Makefile"
+printf 'all: out.rds\nout.rds: code/a.R\n\tRscript $<\n' > "$P/Makefile"
+k=0
+marks() { # expect(1|0) command [cwd]
+  k=$((k+1)); local sid="mark-$k"
+  run "$SV" "$(bash_p "$sid" "$2" | sed "s#\"cwd\":\"$P\"#\"cwd\":\"${3:-$P}\"#")"
+  local got=0; [ -e "$ST/cp-turn-code-$sid" ] && got=1
+  denied && { bad "not denied: $2" "$out"; return; }
+  if [ "$got" = "$1" ]; then ok "$([ "$1" = 1 ] && echo "analysis run" || echo "not a run"): $2"; else bad "$([ "$1" = 1 ] && echo "analysis run" || echo "not a run"): $2"; fi
+}
+for c in 'python3 --version' 'which julia' 'grep -rn Rscript docs/' 'echo make' 'python3 -m pytest' 'Rscript -e \"print(1)\"' \
+         'brew upgrade julia' 'ls R; cat Makefile' 'python3 scripts_tool.py --check' 'echo \"run Rscript code/a.R\"' \
+         'Rscript --version' 'cat code/03-event-study.R' 'pip install pandas && python3 -m pip list'; do
+  marks 0 "$c"; done
+marks 0 'make docs' "$WORK/docs-only"
+for c in 'Rscript code/03-event-study.R' 'Rscript code/build-estimates.R' '/opt/homebrew/bin/Rscript code/a.R' 'R --vanilla < code/a.R' \
+         '.venv/bin/python code/clean.py' 'python3.11 code/clean.py' 'uv run python code/clean.py' 'cd code && python3 clean2.py' \
+         'bash -lc \"cd code && Rscript a.R\"' 'env OMP_NUM_THREADS=4 nohup julia -t 8 code/a.jl > log.txt 2>&1 &' \
+         'Rscript -e \"source(\\\"code/a.R\\\")\"' 'make all' 'time Rscript code/a.R'; do
+  marks 1 "$c"; done
+# inline analysis by path, by version and through bash -c is refused like the plain form
+for c in "/usr/local/bin/Rscript -e 'df <- read.csv(\\\"data/raw/x.csv\\\")'" "python3.11 -c \\\"import pandas as pd; pd.read_csv(1)\\\"" \
+         "bash -c \\\"Rscript -e 'df <- readRDS(1)'\\\"" "uv run python -c \\\"import polars\\\""; do
+  run "$SV" "$(bash_p inl3 "$c")"
+  denied && printf '%s' "$out" | grep -q "temp directory" && ok "inline code denied: $c" || bad "inline code denied: $c" "$out"
+done
+# a .py is data code by the text written, not by the payload's cwd or path
+mkdir -p "$WORK/pandas-tutorial"; touch "$WORK/pandas-tutorial/plot.py"
+pt_edit() { printf '{"session_id":"%s","cwd":"%s","hook_event_name":"PreToolUse","tool_name":"Edit","tool_input":{"file_path":"%s","old_string":"a","new_string":"%s"}}' "$1" "$WORK/pandas-tutorial" "$WORK/pandas-tutorial/plot.py" "$2"; }
+run "$SV" "$(pt_edit pt1 'print(1)')"
+[ -e "$ST/cp-turn-code-pt1" ] && bad "a .py edit in a folder named pandas-tutorial is not data code" || ok "a .py edit in a folder named pandas-tutorial is not data code"
+run "$SV" "$(pt_edit pt2 'import pandas as pd')"
+[ -e "$ST/cp-turn-code-pt2" ] && ok "a .py edit that imports pandas is data code" || bad "a .py edit that imports pandas is data code"
+
 ################ referee: request at run, once per turn, only for new choice lines ################
 S=ref1
 SCRIPT='library(dplyr)\nlibrary(fixest)\n\n################ load ################\ndf <- readRDS(\"data/intermediate/panel.rds\")\nnrow(df)\n\n################ join ################\ndf <- df %>% left_join(cw, by = c(\"zip\")) # zip to county\nm <- feols(y ~ x | id + year, df, cluster = ~state)\nggplot(df, aes(year, y)) + labs(x = \"Year\")\nggsave(\"output/fig.pdf\")'
@@ -152,9 +204,11 @@ requested && ok "first run after new choice lines requests the referee" || bad "
 printf '%s' "$out" | grep -q "$P/code/build.R" && ok "request names the pending file" || bad "request names the pending file"
 run "$SV" "$(bash_p $S 'Rscript code/build.R')"
 [ -z "$out" ] && ok "second run in the same turn requests nothing" || bad "second run in the same turn requests nothing" "$out"
+referee_p() { printf '{"session_id":"%s","hook_event_name":"PreToolUse","tool_name":"Agent","tool_input":{"subagent_type":"causal-powers:referee","run_in_background":true,"prompt":"read the code"},"tool_use_id":"toolu_%s"}' "$1" "$RANDOM"; }
+run "$SV" "$(referee_p $S)"
 run "$PN" "$(prompt_p $S 'now add the controls')"
 run "$SV" "$(bash_p $S 'Rscript code/build.R')"
-[ -z "$out" ] && ok "rerun of unchanged code in a new turn requests nothing" || bad "rerun of unchanged code in a new turn requests nothing" "$out"
+[ -z "$out" ] && ok "rerun of unchanged code in a new turn, after the referee was dispatched, requests nothing" || bad "rerun of unchanged code in a new turn, after the referee was dispatched, requests nothing" "$out"
 run "$SV" "$(write_p $S "$P/code/build.R" "$SCRIPT")"
 run "$SV" "$(bash_p $S 'Rscript code/build.R')"
 requested && bad "rewrite of the same script with the same choice lines requests nothing" || ok "rewrite of the same script with the same choice lines requests nothing"
@@ -172,10 +226,100 @@ run "$SV" "$(edit_p $S "$P/code/build.R" 'x' 'df <- df %>% filter(year >= 2014)'
 run "$PN" "$(prompt_p $S '<task-notification><task-id>a1</task-id> done</task-notification>')"
 [ -e "$ST/cp-ref-requested-$S" ] && ok "agent traffic does not start a user turn" || bad "agent traffic does not start a user turn"
 run "$SV" "$(bash_p $S 'Rscript code/build.R')"
-[ -z "$out" ] && ok "a choice edited after the request waits for the next user turn" || bad "a choice edited after the request waits for the next user turn" "$out"
+requested && ok "a choice edited after the request, before any dispatch: the request is made again" || bad "a choice edited after the request, before any dispatch: the request is made again" "$out"
 run "$PN" "$(prompt_p $S 'ok go on')"
 run "$SV" "$(bash_p $S 'python3 -c \"print(1)\" && Rscript code/build.R')"
 requested && ok "... and is requested at the first run of the next turn" || bad "... and is requested at the first run of the next turn" "$out"
+
+# more code with new choice lines in the same turn. Before the referee is dispatched the request
+# is made again with every file; after it the files are late and one more read is asked for, once
+again() { printf '%s' "$out" | grep -q 'causal-powers:referee agent one more time'; }
+touch "$P/code/scratch.R" "$P/code/late.R"
+S=ref7
+run "$SV" "$(write_p $S "$P/code/scratch.R" 'deaths %>% filter(is.na(n)) %>% nrow()')"
+run "$SV" "$(bash_p $S 'Rscript code/scratch.R')"
+requested && ok "same turn: the scratch script's run requests the referee" || bad "same turn: the scratch script's run requests the referee" "$out"
+run "$SV" "$(write_p $S "$P/code/build.R" 'panel <- deaths %>% left_join(pop, by = c(\"fips\", \"year\"))')"
+run "$SV" "$(bash_p $S 'Rscript code/build.R')"
+requested && printf '%s' "$out" | grep -q "$P/code/scratch.R" && printf '%s' "$out" | grep -q "$P/code/build.R" \
+  && ok "same turn, not dispatched yet: the request is made again with both files" || bad "same turn, not dispatched yet: the request is made again with both files" "$out"
+run "$SV" "$(bash_p $S 'Rscript code/build.R')"
+[ -z "$out" ] && ok "... and a rerun asks nothing" || bad "... and a rerun asks nothing" "$out"
+run "$SV" "$(referee_p $S)"
+run "$SV" "$(write_p $S "$P/code/late.R" 'm <- feols(rate ~ treat | fips + year, panel)')"
+run "$SV" "$(bash_p $S 'Rscript code/late.R')"
+again && printf '%s' "$out" | grep -q "$P/code/late.R" && ! printf '%s' "$out" | grep -q "$P/code/build.R" \
+  && ok "same turn, after the dispatch: one more read is asked for, naming the late file only" || bad "same turn, after the dispatch: one more read is asked for, naming the late file only" "$out"
+run "$SV" "$(write_p $S "$P/code/a.R" 'x <- x %>% drop_na(rate)')"
+run "$SV" "$(bash_p $S 'Rscript code/a.R')"
+[ -z "$out" ] && grep -qxF "$P/code/a.R" "$ST/cp-ref-late-$S" && ok "... once: more late code is recorded and asks nothing" || bad "... once: more late code is recorded and asks nothing" "$out"
+run "$PN" "$(prompt_p $S 'ok, next step')"
+grep -qxF "$P/code/late.R" "$ST/cp-ref-pending-$S" 2>/dev/null && [ ! -e "$ST/cp-ref-late-$S" ] \
+  && ok "late files no referee read are pending again at the next typed prompt" || bad "late files no referee read are pending again at the next typed prompt"
+S=ref8
+run "$SV" "$(write_p $S "$P/code/scratch.R" 'deaths %>% filter(is.na(n)) %>% nrow()')"
+run "$SV" "$(bash_p $S 'Rscript code/scratch.R')"
+run "$SV" "$(referee_p $S)"
+run "$SV" "$(write_p $S "$P/code/build.R" 'panel <- deaths %>% left_join(pop, by = c(\"fips\", \"year\"))')"
+run "$SV" "$(bash_p $S 'Rscript code/build.R')"
+run "$SV" "$(referee_p $S)"
+[ -e "$ST/cp-ref-late-dispatched-$S" ] && ok "a dispatch after late files ran covers them" || bad "a dispatch after late files ran covers them"
+run "$SV" "$(write_p $S "$P/code/late.R" 'm <- feols(rate ~ treat | fips + year, panel)')"
+run "$SV" "$(bash_p $S 'Rscript code/late.R')"
+again && ! printf '%s' "$out" | grep -q "$P/code/build.R" && ok "code after that dispatch starts a new round" || bad "code after that dispatch starts a new round" "$out"
+run "$SV" "$(referee_p $S)"
+run "$PN" "$(prompt_p $S 'thanks')"
+[ -s "$ST/cp-ref-pending-$S" ] && bad "late files a referee read do not carry over" || ok "late files a referee read do not carry over"
+run "$SV" "$(write_p ref9 "$P/code/scratch.R" 'deaths %>% filter(is.na(n)) %>% nrow()')"
+run "$SV" "$(bash_p ref9 'Rscript code/scratch.R')"
+run "$SV" "$(write_p ref9 "$P/code/build.R" 'panel <- deaths %>% left_join(pop, by = c(\"fips\", \"year\"))' sub1 general-purpose)"
+run "$SV" "$(bash_p ref9 'Rscript code/build.R' sub1 general-purpose)"
+[ -z "$out" ] && [ -s "$ST/cp-ref-pending-ref9" ] && ok "a subagent's later run in the same turn hears nothing and stays pending" || bad "a subagent's later run in the same turn hears nothing and stays pending" "$out"
+
+################ an Edit read in place: one argument, one number, a removed line ################
+mk() { python3 -c 'import json, sys; open(sys.argv[1], "w").write(json.loads("\"" + sys.argv[2] + "\""))' "$1" "$2"; }
+DID='library(did)\n\npanel <- panel %>% filter(year >= 2010)\nnrow(panel)\n\ncs <- att_gt(\n  yname = \"rate\",\n  gname = \"first_treat\",\n  control_group = \"nevertreated\",\n  weightsname = \"pop\",\n  data = panel\n)\nggplot(es, aes(e, att)) +\n  labs(\n    x = \"Years since adoption\"\n  )\n'
+MRG='import pandas as pd\n\ndf = pd.merge(\n    deaths,\n    pop,\n    how=\"left\",\n    on=[\"fips\", \"year\"],\n)\ndf = df.merge(cw, how=\"left\", on=\"zip\")\n'
+k=0
+edits() { # expect(1|0) name suffix content old new: the file is on disk and its lines are seen
+  k=$((k+1)); local sid="ed-$k" f="$P/code/ed$k.$3"
+  mk "$f" "$4"
+  run "$SV" "$(write_p "$sid" "$f" "$4")"
+  rm -f "$ST/cp-ref-pending-$sid"
+  run "$SV" "$(edit_p "$sid" "$f" "$5" "$6")"
+  local got=0; [ -s "$ST/cp-ref-pending-$sid" ] && got=1
+  if [ "$got" = "$1" ]; then ok "edit $([ "$1" = 1 ] && echo counts || echo silent): $2"; else bad "edit $([ "$1" = 1 ] && echo counts || echo silent): $2"; fi
+}
+edits 1 "the comparison group, one argument of att_gt(" R "$DID" 'control_group = \"nevertreated\"' 'control_group = \"notyettreated\"'
+edits 1 "the event date, one argument of att_gt(" R "$DID" 'gname = \"first_treat\"' 'gname = \"first_treat_effective\"'
+edits 1 "one number inside a filter( line" R "$DID" '2010' '2012'
+edits 1 "a weights argument removed" R "$DID" '  weightsname = \"pop\",\n' ''
+edits 1 "a filter( line removed" R "$DID" 'panel <- panel %>% filter(year >= 2010)\n' ''
+edits 1 "pandas how= on its own line" py "$MRG" 'how=\"left\",\n    on=[' 'how=\"inner\",\n    on=['
+edits 1 "pandas how= inside one line" py "$MRG" 'cw, how=\"left\"' 'cw, how=\"inner\"'
+edits 0 "a label inside labs(" R "$DID" 'Years since adoption' 'Event time'
+edits 0 "a line added next to an unchanged filter( line" R "$DID" 'panel <- panel %>% filter(year >= 2010)\nnrow(panel)' 'panel <- panel %>% filter(year >= 2010)\nnrow(panel)\nsummary(panel)'
+edits 0 "a comment added inside att_gt(" R "$DID" '  data = panel\n' '  data = panel # the county panel\n'
+edits 0 "old text that is not in the file" R "$DID" 'no such text' 'control_group = 1'
+S=ed-same; mk "$P/code/edsame.R" "$DID"
+run "$SV" "$(write_p $S "$P/code/edsame.R" "$DID")"; rm -f "$ST/cp-ref-pending-$S"
+run "$SV" "$(edit_p $S "$P/code/edsame.R" 'control_group = \"nevertreated\"' 'control_group = \"notyettreated\"')"; rm -f "$ST/cp-ref-pending-$S"
+run "$SV" "$(edit_p $S "$P/code/edsame.R" 'control_group = \"nevertreated\"' 'control_group = \"notyettreated\"')"
+[ -s "$ST/cp-ref-pending-$S" ] && bad "the same change made twice counts once" || ok "the same change made twice counts once"
+
+# a request that no referee answered carries over to the next typed prompt, until one is dispatched
+S=ref6
+run "$SV" "$(write_p $S "$P/code/a.R" 'df <- df %>% filter(y > 0)')"
+run "$SV" "$(bash_p $S 'Rscript code/a.R')"
+requested && ok "carry-over: the run requests the referee" || bad "carry-over: the run requests the referee" "$out"
+run "$PN" "$(prompt_p $S 'ok, next step')"
+[ -e "$ST/cp-ref-requested-$S" ] && bad "carry-over: the typed prompt still clears the request marker" || ok "carry-over: the typed prompt still clears the request marker"
+run "$SV" "$(bash_p $S 'Rscript code/a.R')"
+requested && printf '%s' "$out" | grep -q "$P/code/a.R" && ok "carry-over: an ignored request is made again at the next run" || bad "carry-over: an ignored request is made again at the next run" "$out"
+run "$SV" "$(referee_p $S)"
+run "$PN" "$(prompt_p $S 'thanks')"
+run "$SV" "$(bash_p $S 'Rscript code/a.R')"
+[ -z "$out" ] && ok "carry-over: once the referee is dispatched, nothing carries over" || bad "carry-over: once the referee is dispatched, nothing carries over" "$out"
 
 S=ref2
 run "$SV" "$(write_p $S "$P/code/a.R" 'm <- feols(y ~ x, df)' "agent-ref" "causal-powers:referee")"
@@ -195,6 +339,8 @@ run "$SV" "$(bash_p $S 'Rscript code/a.R')"
 agent_p() { printf '{"session_id":"%s","hook_event_name":"PreToolUse","tool_name":"%s","tool_input":{"description":"audit","subagent_type":"%s","run_in_background":true,"prompt":"read code/a.R"},"tool_use_id":"toolu_%s"}' "$1" "$2" "$3" "$RANDOM"; }
 run "$SV" "$(agent_p $S Agent general-purpose)"
 [ -e "$ST/cp-ref-dispatched-$S" ] && bad "an Agent call to another agent is not a referee dispatch" || ok "an Agent call to another agent is not a referee dispatch"
+run "$SV" "$(agent_p $S Agent general-purpose | sed 's#read code/a.R#Summarize the referee reports in docs/rr/ for the response letter#')"
+[ -e "$ST/cp-ref-dispatched-$S" ] && bad "a general agent whose prompt names the referee is not a referee dispatch" || ok "a general agent whose prompt names the referee is not a referee dispatch"
 run "$SV" "$(agent_p $S Agent causal-powers:referee)"
 [ -z "$out" ] && [ -e "$ST/cp-ref-dispatched-$S" ] && ok "an Agent call to the referee is recorded, silently" || bad "an Agent call to the referee is recorded, silently" "$out"
 run "$PN" "$(prompt_p $S 'thanks, next')"
@@ -218,6 +364,8 @@ run "$SV" "$(bash_p ref3 'git commit -m x')"
 run "$PN" "$(prompt_p ref3 'next')"; run "$SV" "$(write_p ref3 "$P/code/a.R" "m <- feols(y ~ z, df)")"
 run "$SV" "$(bash_p ref3 'git commit -m \"make the python plots\"')"
 [ -z "$out" ] && ok "a commit message naming make or python is not a code run" || bad "a commit message naming make or python is not a code run" "$out"
+# a .py counts as analysis when it names a data library
+printf 'import pandas as pd\n' > "$P/code/a.py"
 for c in 'Rscript code/a.R' 'R -e \"source(1)\"' 'R CMD BATCH code/a.R' 'julia --threads 8 code/a.jl' 'python code/a.py' 'cd code && python3 a.py' 'quarto render paper.qmd' 'make all'; do
   run "$PN" "$(prompt_p ref4 'next')"
   run "$SV" "$(write_p ref4 "$P/code/a.R" "m <- feols(y ~ x$RANDOM, df)")"
@@ -233,6 +381,16 @@ denied && ok "first new R script is denied with the voice" || bad "first new R s
 run "$SV" "$(write_p $S "$P/code/new_build.R" 'df <- df %>% filter(x > 0)')"
 denied && bad "the retry is not denied" || ok "the retry is not denied"
 [ -s "$ST/cp-ref-pending-$S" ] && ok "the retry records its choice lines" || bad "the retry records its choice lines"
+# an edit (or an overwrite) first gives the voice as context; the first new script is still refused
+run "$SV" "$(edit_p voice3 "$P/code/a.R" 'x' 'y <- 1')"
+denied && bad "an edit is never denied" || ok "an edit is never denied"
+run "$SV" "$(write_p voice3 "$P/code/brand_new3.R" 'x <- 1')"
+denied && ok "after an edit, the first new R script is still denied" || bad "after an edit, the first new R script is still denied" "$out"
+run "$SV" "$(write_p voice4 "$P/code/a.R" 'x <- 1')"
+run "$SV" "$(write_p voice4 "$P/code/brand_new4.R" 'x <- 1')"
+denied && ok "after an overwrite, the first new R script is still denied" || bad "after an overwrite, the first new R script is still denied" "$out"
+run "$SV" "$(write_p voice4 "$P/code/brand_new4.R" 'x <- 1')"
+denied && bad "... once" || ok "... once"
 run "$SV" "$(write_p voice2 "$P/code/report.Rmd" 'x <- 1')"
 printf '%s' "$out" | grep -q "R voice" && ok ".Rmd gets the R voice" || bad ".Rmd gets the R voice" "$out"
 printf '%s' "$out" | grep -q "temp dir" && ok "the R voice carries the figure line" || bad "the R voice carries the figure line"
@@ -296,6 +454,21 @@ run "$SV" "$(bash_p fo 'python code/scrape.py')"; [ -z "$out" ] && ok "unwritabl
 run "$PN" "$(prompt_p fo 'verify these numbers')"; printf '%s' "$out" | grep -q 'result-verification' && ok "unwritable TMPDIR: nudges still work" || bad "unwritable TMPDIR: nudges still work"
 unset T
 
+################ no session id: no state shared with other such sessions ################
+T="$WORK/nosid"; mkdir -p "$T"; echo 0.0.1 > "$T/causal-powers-remote-version"
+nosid_write() { printf '{"cwd":"%s","tool_name":"Write","tool_input":{"file_path":"%s","content":"x <- 1"}}' "$P" "$1"; }
+run "$SV" "$(nosid_write "$P/code/nosid_a.R")"
+denied && bad "no session id: no first-script refusal (it could not be kept to this session)" || ok "no session id: no first-script refusal (it could not be kept to this session)"
+run "$SV" "$(printf '{"cwd":"%s","tool_name":"Bash","tool_input":{"command":"Rscript -e \\"df <- readRDS(1)\\""}}' "$P")"
+denied && ok "no session id: inline analysis code is still refused" || bad "no session id: inline analysis code is still refused" "$out"
+run "$SV" "$(printf '{"cwd":"%s","tool_name":"Bash","tool_input":{"command":"git commit -m x"}}' "$P")"
+run "$SV" "$(printf '{"tool_name":"WebSearch","tool_input":{"query":"q"}}')"
+run "$PN" '{"hook_event_name":"UserPromptSubmit","prompt":"verify these numbers"}'
+printf '%s' "$out" | grep -q 'result-verification' && ok "no session id: nudges still work" || bad "no session id: nudges still work"
+run "$SS" '{"source":"compact"}'
+[ -z "$(ls "$T" | grep '^cp-')" ] && ok "no session id: no state file is written" || bad "no session id: no state file is written" "$(ls "$T")"
+unset T
+
 ################ nudges: only what the user typed ################
 nudge_case() { # expect(file-word|none) prompt
   run "$PN" "$(prompt_p nud "$2")"
@@ -312,6 +485,11 @@ nudge_case 'every candidate' 'look up the enforcement date for each pharmacy'
 nudge_case 'every candidate' 'find the effective dates of the PDMP mandates'
 nudge_case 'causal-powers:referee agent' 'referee this analysis before I present it'
 nudge_case 'causal-powers:referee agent' 'review my pipeline for the event study'
+nudge_case 'timeline script' 'figure out what went wrong with causal powers in this session'
+nudge_case 'timeline script' 'the referee never fired on that script, why?'
+nudge_case 'timeline script' 'diagnose the last session'
+CP_CLIENT=codex nudge_case none 'diagnose the last session'
+nudge_case none 'what went wrong with the merge'
 nudge_case none 'tighten the intro of my paper'
 nudge_case none 'build the county panel from the shipments'
 nudge_case none 'write the referee response letter'
@@ -349,6 +527,39 @@ notice "1.0.0" && ok "version notice: published is newer" || bad "version notice
 notice "0.10.0" && ok "version notice: fields compare as numbers (0.10.0 is newer than 0.9.0)" || bad "version notice: fields compare as numbers"
 notice "0.9.0" && bad "version notice: silent when equal" || ok "version notice: silent when equal"
 notice "0.8.5" && bad "version notice: silent when the loaded copy is ahead" || ok "version notice: silent when the loaded copy is ahead"
+# no plugin.json beside the hook: the card still arrives and the hook exits 0 (run checks the exit)
+rm "$VP/.claude-plugin/plugin.json"
+T="$VT" run "$VP/hooks/session-start" '{"session_id":"ver2","source":"startup"}'
+printf '%s' "$out" | grep -q 'Causal Powers' && ok "no plugin.json: the card is still delivered" || bad "no plugin.json: the card is still delivered" "$out"
+
+# ---- plan-resume: a decision id used twice is reported, a clean ledger is not ----
+PR="$ROOT/hooks/plan-resume"; LP="$WORK/ledger/docs/analysis"; mkdir -p "$LP"
+printf 'updated: 2026-12-15\nactive_phase: p1\nnext_action: go on\n' > "$LP/index.yaml"
+resume() { out="$(cd "$WORK/ledger" && printf '{"hook_event_name":"SessionStart"}' | CLAUDE_PROJECT_DIR= CLAUDE_PLUGIN_ROOT="$ROOT" bash "$PR" 2>/dev/null)"
+  printf '%s' "$out" | python3 -c 'import json,sys; json.load(sys.stdin)' 2>/dev/null || bad "valid JSON from plan-resume" "$out"; }
+printf 'decisions:\n  - id: D001\n    decision: a\n  - id: D002\n    decision: b\n    basis:\n      - id: D001\n' > "$LP/decisions.yaml"
+resume; printf '%s' "$out" | grep -q 'Ledger fault' && bad "ledger: unique ids, a nested id key is not counted" || ok "ledger: unique ids, a nested id key is not counted"
+printf 'decisions:\n  - id: D023\n    decision: a\n  - id: "D028"\n    decision: b\n  - id: D023  # second use\n    decision: c\n  - id: D028\n    decision: d\n  - id: D030\n    decision: e\n' > "$LP/decisions.yaml"
+resume; printf '%s' "$out" | grep -q 'more than one decision: D023, D028\.' && ok "ledger: two reused ids named, quotes and comment stripped" || bad "ledger: two reused ids named" "$out"
+printf '%s' "$out" | grep -q 'D030' && bad "ledger: an id used once is not named" || ok "ledger: an id used once is not named"
+rm "$LP/decisions.yaml"; resume; printf '%s' "$out" | grep -q 'Ledger fault' && bad "ledger: no decisions file, no fault line" || ok "ledger: no decisions file, no fault line"
+
+# ---- plan-resume: a roadmap approval is an entry with the user's words that approves the active phase ----
+printf 'updated: 2026-07-10\nactive_phase: phase-2\nnext_action: estimate\nread_for_current_task:\n  - phases/phase-2.yaml\n' > "$LP/index.yaml"
+mkdir -p "$LP/phases"; printf 'id: phase-2\nstatus: in_progress\napproved_by_user: 2026-07-01\ntopology:\n  nodes: []\n' > "$LP/phases/phase-2.yaml"
+printf 'decisions:\n  - id: approve-phase-1\n    date: 2026-06-01\n    user_words: "fine"\n    approves: phase-1\n  - id: approve-no-words\n    date: 2026-07-02\n    approves: phase-2\n    scope: [phase-2]\n' > "$LP/decisions.yaml"
+resume; printf '%s' "$out" | grep -q 'Roadmap approved' && bad "resume: a wordless or other-phase entry, or approved_by_user in the phase file, is no approval" "$out" || ok "resume: a wordless or other-phase entry, or approved_by_user in the phase file, is no approval"
+printf '%s' "$out" | grep -q 'Status: in_progress' && ok "resume: an old-shape phase file still gives its status" || bad "resume: an old-shape phase file still gives its status" "$out"
+printf '%s' "$out" | grep -q "carries the user's words (user_words)" && ok "resume: header says what settles a choice" || bad "resume: header says what settles a choice" "$out"
+printf "  - date: 2026-07-10\n    id: 'approve-phase-2'\n    user_words: 'Yes, go.'\n    approves: \"phase-2\"\n  - id: deflate-cpi\n    decision: deflate with CPI-U\n" >> "$LP/decisions.yaml"
+resume; printf '%s' "$out" | grep -q 'Roadmap approved: approve-phase-2 (2026-07-10) in decisions.yaml' && ok "resume: approval found, quotes stripped, key order free" || bad "resume: approval found, quotes stripped, key order free" "$out"
+printf '  - id: approve-phase-2b\n    date: 2026-07-12\n    user_words: >\n      folded text\n    approves: phase-2\n' >> "$LP/decisions.yaml"
+resume; printf '%s' "$out" | grep -q 'Roadmap approved: approve-phase-2b (2026-07-12)' && ok "resume: the last approval wins" || bad "resume: the last approval wins" "$out"
+out="$(cd "$WORK/ledger" && printf '{"hook_event_name":"PreCompact"}' | CLAUDE_PROJECT_DIR= CLAUDE_PLUGIN_ROOT="$ROOT" bash "$PR" 2>/dev/null)"
+printf '%s' "$out" | grep -q "keep the plan pointer (.*docs/analysis/index.yaml)" && ok "resume: PreCompact names the index" || bad "resume: PreCompact names the index" "$out"
+mkdir -p "$WORK/v1only"; echo '# plan' > "$WORK/v1only/analysis-plan.md"
+out="$(cd "$WORK/v1only" && printf '{"hook_event_name":"SessionStart"}' | CLAUDE_PROJECT_DIR= CLAUDE_PLUGIN_ROOT="$ROOT" bash "$PR" 2>/dev/null)"
+[ -z "$out" ] && ok "resume: a root analysis-plan.md alone is silent" || bad "resume: a root analysis-plan.md alone is silent" "$out"
 
 echo "----"
 [ "$fails" -eq 0 ] && echo "ALL PASS ($n)" || echo "$fails FAILURE(S) of $n"

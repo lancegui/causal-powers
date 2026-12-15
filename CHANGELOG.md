@@ -2,6 +2,185 @@
 
 All notable changes to Causal Powers. Versions follow the plugin manifest.
 
+## 1.1.0 — Codex alongside Claude Code (2026-12-16)
+
+- Local Codex now has its own hook configuration. Both clients share the
+  research instructions, script checks, prompt nudges and project records.
+- Codex reads multi-file patches, tracks review requests across edits and
+  checks replies without relying on Claude transcripts. Hosted search gets
+  acquisition guidance at startup. Both clients recognize curl and wget.
+- Seven commands work in both clients; `diagnose` is Claude Code only. Codex
+  invocation policies and an optional named referee are generated from the
+  shared sources.
+- The field runner accepts Codex for bounded comparisons. New offline tests
+  cover hook delivery, installation, skill discovery and review state.
+- **`/causal-powers:diagnose`**, a seventh command, for a session that went
+  wrong. It agrees a problem statement, then builds a timeline from the
+  session transcript with no model call
+  (`skills/diagnose/scripts/diagnose-session.py`): per typed prompt, the hook
+  texts delivered, refusals, holds, scripts written and run, the referee's
+  dispatch and report, and whether the reply had a Choices I made table. It
+  raises twelve mechanical flags, each with a transcript line. Up to four Opus
+  analysts read further where the complaint needs it. The report stops at
+  whether the plugin was involved. Claude Code transcripts only. The idea is
+  from superpowers' `diagnosing-superpowers`. It is tested on made-up transcripts (`scripts/test-diagnose.py`) and was
+  read by hand on two saved field runs.
+- A fifth prompt nudge points "what went wrong with the plugin" at that
+  command. 239 hook cases in `scripts/test-moments.sh` (was 235).
+- The transcript readers of `scripts/trace-field-eval.py` moved to
+  `skills/diagnose/scripts/transcript.py`, shared by both. They now read
+  `user` and `assistant` records only: a request-copy record repeats a tool
+  call at a later line and shadowed its refusal. Tracer output is unchanged
+  on four saved runs. The tracer itself was retired later in this release (see
+  the evals entry below).
+- **`/causal-powers:consolidate`**, an eighth command, reads `docs/LESSONS.md`
+  against the decision ledger. It lists, in this order: notes a later ruling
+  overtook, notes about scripts or estimators the project no longer has, and
+  repeats. It proposes the few lines to change and waits. It rewords and
+  deletes nothing: a stale note gets one line beneath it naming the ruling.
+  Merging two rulings is a question for the user, because rulings made for
+  different outputs are two decisions. After approval it copies the full file
+  to `docs/archive/` and then writes. It works in both clients.
+  The first version regrouped the file by issue and merged repeats. Run as a
+  preview on two real lessons files it merged one note in each (58 to 57, 66
+  to 65) and made one file longer, so shortening is no longer the aim. On the
+  second file it found the opening section stating a primary estimator and
+  control set that four later user rulings in the ledger had replaced, which
+  is what the command now looks for first. An Opus agent given only the
+  rewritten command then ran it cold on that project, read-only, and found
+  the same stale section plus four more overtaken notes and three ledger ids
+  each used for two decisions. Its report led to the definitions of a note
+  and a ruling and five smaller clarifications; that last version has not
+  been rerun. The write step has not been run.
+- A ruling now has one home: `docs/analysis/decisions.yaml` when the project
+  has one, `docs/LESSONS.md` otherwise. Before, a referee answer went to the
+  lessons file and a roadmap decision to the ledger, so the same ruling could
+  land in both. Changed in the card, `hooks/text/referee-rows.md` and
+  `analysis-review` (since folded into the referee command).
+- At session start, resume and after compaction, `hooks/plan-resume` reports a
+  decision id that `decisions.yaml` uses for more than one decision, by name,
+  with no model call. A real ledger had three such ids, each written by a
+  session that took the next number. The fault is reported, not repaired.
+  `analysis-state-management` now says a new entry takes an unused id and
+  the entry it replaces gains `superseded_by`. 243 hook cases in
+  `scripts/test-moments.sh` (was 239).
+- The lessons template says to keep no summary of the current specification
+  in `docs/LESSONS.md`. In one project that summary sat at the top of the
+  file, read first by every session, after four rulings had replaced it.
+- The referee treats a recorded ruling as settled only for the output it
+  names. The same choice in another output is a row to ask.
+- The `docs/LESSONS.md` template is a dated paragraph with a bold lead in
+  place of the table, and asks what was tried, why it mattered and where else
+  it might matter. One label is required on a decision: who ruled and when.
+- The word cap on `skills/` is now two: reference files 16,000 in all
+  (15,813 used) and typed commands 3,000 (2,928 used). One cap of 18,000 made
+  a new command evict reference text. The 1,500-word cap per file stays.
+- The September state-DiD prompt pilot (`evals/prompt-pilot-state-did/`, 310
+  files) is removed; it was complete and nothing referred to it. The
+  behavioral runner no longer records `plugin_router_fired`, and the field
+  tracer no longer records `router_nudged`: the router they looked for was
+  retired in 0.36.0.
+- **One definition of "analysis code ran"**, in `hooks/text/code-patterns`,
+  read by `hooks/script-voice` and by the diagnose timeline. A run is matched
+  only in command position, so `python3 --version` or `grep -rn Rscript docs/`
+  no longer mark a turn. Choices made by the patterns, each one line to
+  change: a Makefile with an R or Julia recipe makes every `make` a run; a
+  Python script that names no data library is not a run; `sbatch`,
+  `quarto render` and `snakemake` always count.
+- Hook fixes found by a read of the whole repository and reproduced before
+  the change. The referee counts as dispatched only when the agent call's type
+  names it; a general agent whose prompt mentions a referee no longer does. A
+  referee request the model ignored comes back with the next run. The first
+  new script is refused even when the session opened with an edit. Inline
+  code is caught under a path such as `/usr/local/bin/Rscript -e`. A reply
+  counts as stopping to ask only when its last character is a question mark,
+  and that exempts the Choices gate only. A payload with no session id keeps
+  no state. With `script-voice` switched off by the kill switch there is no
+  Choices gate either, because that hook is the one that says code ran.
+- Three fixes from a read of the plugin stage by stage (acquisition,
+  construction, merge, difference-in-differences) by four Opus readers that
+  piped payloads into the hooks. Each was reproduced before the change.
+  **An Edit is read in place.** Only the edited text was scanned, so changing
+  one argument of a join or an estimator (`how="inner"`, `all.x = FALSE`,
+  `control_group`, the event-date column, a weights argument) or one number
+  in a filter left nothing for the referee. `hooks/script-voice` now reads
+  the file as the edit leaves it: the full lines changed, plus the line that
+  opened each call still open there. A change inside a call that is a choice
+  line counts, and so does removing a choice line or one of its arguments.
+  Lines the old and new text share at either end are context and do not
+  count; a comment or a label does not either. Not covered: a whole-file
+  Write that changes only an argument line, `sed -i`, a constant assigned on
+  its own line (`START = 2012`).
+  **The referee reads the build script, not only the scratch script.** The
+  request was made once per typed prompt, so a scratch script run first took
+  it and the build script written and run next waited for a later turn. Now,
+  before the referee is dispatched, later code with new choices joins the
+  request, which is made again naming every file. After the dispatch such
+  files are late: one more read is asked for, once
+  (`hooks/text/referee-again.md`), and `hooks/stop-gate` holds the reply once
+  if no second call followed. Late files nobody read are pending again at
+  the next typed prompt. The cost is at most two referee reads in a turn
+  where there was one. Claude Code only; the Codex path is unchanged.
+  **`causal-identification` no longer asks for an alternative to be run.** It
+  said to show the estimate with and without a bundle of controls, and the
+  estimate under each remedy for a failed diagnostic; the card says never
+  run an alternative to fill an option. The reference now says a number only
+  where already computed or cheap to count, and that only the remedy picked
+  is run. 321 hook cases in `scripts/test-moments.sh` (was 299).
+- Codex: each gate holds a reply at most once per prompt; a hook that fails
+  exits silently with a line in a log; the rule strings live in
+  `hooks/text/codex-*.md` under the same word budgets as the rest.
+- **Project records cut to what something reads.** `docs/analysis/` is now
+  `index.yaml`, `decisions.yaml`, one phase file per task (its roadmap and
+  each output's choices) and one golden per phase. The artifact registry,
+  handoffs, run and evidence folders and the phase topology are gone from the
+  layout; no hook, command or agent read them. An older project keeps those
+  files and resumes as before. `hooks/plan-resume` no longer reacts to a root
+  `analysis-plan.md`.
+- **One field marks your ruling: `user_words`**, your quote or where you said
+  it. An entry without it is the analyst's note and the choice stays open.
+  Agreeing to a roadmap is an entry too (`approves: <phase>`), written before
+  anything runs, and `plan-resume` shows it. A project from before this
+  release has no such entry, so its first session asks once whether the
+  roadmap stands.
+- **Counted numbers carry their definition.** A phase golden
+  (`docs/analysis/golden/<phase id>.yaml`) records each headline number with
+  its unit, population, as-of and script. A number restated later is quoted
+  from it. A recount that differs is shown beside the recorded value with
+  which of the three changed, never as a correction. Subagents and the
+  Choices table follow the same rule. The rule comes from this repository:
+  "code-style loaded in 3 of 124 sessions" was recounted as 3 of 130, 138,
+  153 and 164 under other meanings of "session", all with the same 3.
+- Rule texts reconciled, 21 changes. The ones that alter behavior: a fix is
+  applied without asking only when the plan or a recorded ruling says what
+  the step should do and the sample and estimand stay, with old and new
+  values shown; dropped rows of any number are asked once per source, a
+  trivial dedup included; `complete(fill = 0)` is a missing-to-zero choice;
+  options are shown with numbers only where computed or cheap to count;
+  verification bans a new or altered estimate, not a rerun of the same
+  scripts; a long bisection states its route and waits for a nod; local
+  commits at phase boundaries need no question, and a push happens only when
+  you ask. The lint now fails when a copy of the always-ask list drops one of
+  its six items.
+- `analysis-review` is folded into the referee command (how to settle a
+  critique) and deleted: 13 reference files. `result-verification` holds the
+  whole verification procedure; the check command and nudge point at it.
+- **Evals cut to what tests 1.0.** 31 behavioral scenarios are kept (10
+  planted failures, 9 under pressure, 4 on doctrine, 8 named threats); those
+  that tested whether a skill loaded are removed, with the per-skill runner
+  and the July notes, about 23,000 lines. Every field cell is now also graded
+  on mechanism by `scripts/grade-mechanism.py`, which uses the diagnose
+  timeline; `scripts/trace-field-eval.py` is retired. `evals/incidents.tsv`
+  records real failures and `evals/field/_template/` turns one into a cell.
+  `scripts/test-claude-field.py` runs the field runner against a fake CLI
+  with no model call. Every runner defaults to Opus. None of the evals has
+  been rerun on this tree.
+- Counts at the end of this work: 299 hook cases in `scripts/test-moments.sh`;
+  card 900 of 900 words; reference files 15,839 of 16,000; commands 2,985 of
+  3,000.
+- Not yet done: a run of the hook tests under GNU grep (they pass under BSD
+  grep in three locales).
+
 ## 1.0.0 — first stable release (2026-12-15)
 
 The design is settled: each rule reaches the model at a fixed moment, through a

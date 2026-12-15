@@ -1,0 +1,4 @@
+{
+  "example": {"data": "data", "folder": "county_panel", "done": "script", "reply": null,
+              "task": "Replace with the request as the author would word it, with no hint that a choice exists. data/panel.csv is the county-year panel."}
+}

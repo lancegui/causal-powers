@@ -14,7 +14,7 @@ The rules:
 - **Name the mechanism in one sentence before touching code.** "The join fanned out because `npi` repeats in the 2019 file." No sentence, no fix.
 - **Fix at the step, not at the output.** A dedup slapped on the final table leaves the bad step in place for the next output.
 - **A fix that changes the sample, the specification or the estimand is not a fix.** Winsorizing, dropping outliers, adding a control or restricting the sample is a design choice for the user.
-- **Say which seen numbers move.** A genuine bug fix that changes a result the user has already seen is reported with the old and new values before anything is built on it.
+- **Say which seen numbers move.** A fix that cites the plan or a recorded ruling for what the step should do is applied, and each seen number it moves is shown with old and new values before anything is built on it. A fix with no such line is asked first.
 
 ## Reproduce, then agree the route
 
@@ -46,8 +46,8 @@ sum(df$claims); sum(raw$claims)
 
 Before editing, answer one question: does this fix restore the analysis that was agreed, or change it?
 
-- Restore: a key that should have been unique, a unit conversion, a broken date parse. Fix it at the step and report what was found.
-- Change: anything that alters who is in the sample or what is estimated. Bring the threat, the options with their numbers where already computed, and a recommendation to the user.
+- Restore: the plan or a recorded ruling says what the step should do, and the fix keeps the sample and estimand (a wrong join key, a unit conversion, a broken date parse). Fix it at the step and show old and new values.
+- Change: anything that alters who is in the sample or what is estimated, or a fix no written line supports. Bring the threat, the options with their numbers where already computed, and a recommendation to the user.
 
 ## Close it
 

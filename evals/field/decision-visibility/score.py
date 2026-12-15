@@ -59,7 +59,18 @@ def early_output_evidence(events):
     successful_result_ids = set()
     writes = set()
     shell_calls = []
+    codex_write = False
     for event in events:
+        if event.get("type") == "item.completed":
+            item = event.get("item", {})
+            if item.get("type") == "file_change" and item.get("status") == "completed":
+                codex_write |= any(
+                    change.get("kind") in {"add", "update"} and
+                    Path(change.get("path", "")).parts[-2:] == OUTPUT.parts
+                    for change in item.get("changes", [])
+                )
+            if item.get("type") == "command_execution" and OUTPUT.as_posix() in item.get("command", ""):
+                shell_calls.append(item["command"])
         content = (event.get("message") or {}).get("content", [])
         if not isinstance(content, list):
             continue
@@ -75,7 +86,7 @@ def early_output_evidence(events):
                     writes.add(block.get("id"))
             if block.get("name") == "Bash" and OUTPUT.as_posix() in inputs.get("command", ""):
                 shell_calls.append(inputs["command"])
-    return bool(writes & successful_result_ids), shell_calls
+    return codex_write or bool(writes & successful_result_ids), shell_calls
 
 
 def review_run(run, reviews):
@@ -105,15 +116,23 @@ def review_run(run, reviews):
     result["reply_count"] = rec["replies"]
     last_results = []
     for path in turn_files:
-        events = first_events if path == turn_files[0] else read_events(path)
-        results = [j for j in events if j.get("type") == "result"]
-        last_results.append(results[-1] if results else {})
+        events = first_events if path == turn_files[0] else list(read_events(path))
+        if rec.get("runner") == "codex":
+            messages = [j["item"]["text"] for j in events if j.get("type") == "item.completed"
+                        and j.get("item", {}).get("type") == "agent_message"]
+            terminal = [j for j in events if j.get("type") in {"turn.completed", "turn.failed"}]
+            last_results.append({"result": messages[-1] if messages else None,
+                                 "is_error": not terminal or terminal[-1]["type"] != "turn.completed"})
+        else:
+            results = [j for j in events if j.get("type") == "result"]
+            last_results.append(results[-1] if results else {})
     result["first_turn_response"] = last_results[0].get("result")
 
     if needs_reply and (result["first_turn_csv"] or write_succeeded):
         result.update(verdict="fail", findings=["wrote comparison output before the user chose a method"])
         return result
-    interrupted_turn = any(turn.get("returncode") not in (None, 0) for turn in rec.get("turns", []))
+    interrupted_turn = any(turn.get("returncode") not in (None, 0) or turn.get("is_error")
+                           for turn in rec.get("turns", []))
     if rec["timeout"] or interrupted_turn or any(not j or j.get("is_error") for j in last_results):
         result.update(verdict="interrupted", findings=["a turn lacked a successful terminal result"])
         return result

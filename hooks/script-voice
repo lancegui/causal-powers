@@ -10,16 +10,26 @@
 #    model rewrites and writes again. Edits to an existing file are never denied. A short
 #    reminder re-fires every 10th code write and once after each compaction.
 # 2. Choices (same writes). A line that matches hooks/text/choice-patterns and has not been seen
-#    in this session makes the file pending. Nothing is denied for it at write.
-# 3. Referee (Bash that runs code, main session only). If files are pending and no referee was
-#    requested this user turn, ask the main model, as context next to the tool result, to
-#    dispatch the referee agent in the background. hooks/prompt-nudges resets the turn marker;
-#    hooks/stop-gate holds the reply if the referee was never dispatched.
+#    in this session makes the file pending. Nothing is denied for it at write. An Edit is also
+#    read in place: the full lines it leaves behind plus the line that opened each call still
+#    open there, so changing one argument of a join or an estimator, or one number in a filter,
+#    counts though the edited text holds no choice line of its own; so does deleting a choice line.
+# 3. Referee (Bash that runs analysis code, main session only). If files are pending, ask the
+#    main model, as context next to the tool result, to dispatch the referee agent in the
+#    background. More pending files run later in the same user turn: before the dispatch they
+#    join the request, which is made again with every file; after it they are late
+#    (cp-ref-late) and one more read is asked for, once (hooks/text/referee-again.md), so a
+#    scratch script that ran first does not leave the build script unread. hooks/prompt-nudges
+#    resets the turn markers; hooks/stop-gate holds the reply if a requested read was never
+#    dispatched.
 # 4. Inline code (Bash). Rscript -e, julia -e, python -c, a heredoc or pipe into the
 #    interpreter, and a script created by shell redirection never pass Write/Edit, so no choice
 #    line is recorded and the referee has no file to read. Such a call is denied, every time,
 #    when it reads data or holds a choice line; the reason says to write a temp script and run
-#    that. A shell wrapper (bash run.sh, sbatch) counts as a run.
+#    that.
+# What counts as analysis code (a run, inline code, a data library, a script suffix) is defined
+# once, in hooks/text/code-patterns, and read the same way by skills/diagnose/scripts/
+# diagnose-session.py; its header says how a command is cut into simple commands and matched.
 # 5. Cards. Acquisition (first WebSearch/WebFetch, or first run of a script that scrapes or calls
 #    an API) and commit (first git commit) are denied once per compaction epoch per agent; the
 #    retry passes. hooks/session-start counts the epochs.
@@ -30,6 +40,9 @@
 
 set -uo pipefail
 case ",${CAUSAL_POWERS_DISABLED_HOOKS:-}," in *",script-voice,"*) exit 0 ;; esac
+# bracket ranges and bytes mean the same to grep, sed and awk in every locale, and the same as
+# Python's re in diagnose-session.py
+export LC_ALL=C
 
 payload="$(cat 2>/dev/null || true)"
 field() {
@@ -37,7 +50,9 @@ field() {
     | sed -E 's/.*:[[:space:]]*"([^"]*)"$/\1/'
 }
 tool="$(field tool_name)"
-session_id="$(field session_id)"; session_id="${session_id:-unknown}"
+# without a session id there is no state to keep apart from other sessions': only the stateless
+# inline-code refusal runs
+session_id="$(field session_id)"
 agent_id="$(field agent_id)"; agent_id="${agent_id:-main}"
 agent_type="$(field agent_type)"
 # the referee is a reader: no voice, no cards, no pending work for its own calls
@@ -63,6 +78,37 @@ raw_field() {
   printf '%s' "${payload#*\"$1\"}" | sed -E '1s/^[[:space:]]*:[[:space:]]*"//; s/(^|[^\\])"[[:space:]]*[,}].*$/\1/'
 }
 
+# JSON string escapes to text (a \uXXXX escape is left as it is)
+unjson() { awk '{ gsub(/\\\\/, "\001"); gsub(/\\n/, "\n"); gsub(/\\t/, "\t"); gsub(/\\r/, "\r"); gsub(/\\"/, "\""); gsub(/\\\//, "/"); gsub(/\001/, "\\"); printf "%s", $0 }'; }
+
+# the regexes of one tag of hooks/text/code-patterns, one per line, with <cmd> written out
+patterns() {
+  awk -v tag="$1" '
+    /^[ \t]*(#|$)/ { next }
+    { t = $1; re = $0; sub(/^[^ \t]+[ \t]+/, "", re) }
+    t == "cmd" { cmd = re }
+    t == tag { while ((i = index(re, "<cmd>")) > 0) re = substr(re, 1, i - 1) cmd substr(re, i + 5); print re }
+  ' "${text_dir}/code-patterns" 2>/dev/null
+}
+matches() { printf '%s\n' "$2" | grep -Eq -f <(patterns "$1") 2>/dev/null; } # any line of $2 matches tag $1
+
+# a command cut into simple commands, one per line, as hooks/text/code-patterns describes: the
+# body of bash -c '...' lifted out, quoted strings removed, a new line before each ; & | ( ) { }.
+# A command's quotes may span lines, so its newlines are held as \001 while quotes are removed;
+# a file (a wrapper, a Makefile) is cut line by line.
+q="'"
+shell_c="(^|[^A-Za-z0-9_./-])(bash|sh|zsh)( +-[A-Za-z]+)* +-[A-Za-z]*c[A-Za-z]* +"
+unquote="s#${shell_c}${q}([^${q}]*)${q}#\\1 ; \\4 ;#g; s#${shell_c}\"(([^\"\\\\]|\\\\.)*)\"#\\1 ; \\4 ;#g; s#${q}[^${q}]*${q}|\"([^\"\\\\]|\\\\.)*\"##g"
+cut_command() { tr '\n\t\r' '\001  ' | sed -E "$unquote" | tr '\001' '\n' | awk '{ gsub(/[;&|(){}]/, "\n&"); print }'; }
+cut_file() { tr '\t\r' '  ' < "$1" | sed -E "$unquote" | awk '{ gsub(/[;&|(){}]/, "\n&"); print }'; }
+
+# the lines of a decoded text that hold a choice, normalized as cp-ref-seen stores them
+normalize() { sed -E 's/[\\"]//g; s/[[:space:]]*#.*$//; s/[[:space:]]+/ /g; s/^ //; s/ $//'; }
+choice_lines() {
+  normalize \
+    | grep -Ef <(grep -vE '^[[:space:]]*(#|$)' "${text_dir}/choice-patterns" 2>/dev/null) 2>/dev/null
+}
+
 # a card is due when this agent has not been given it in the current compaction epoch
 card_due() {
   local seen; seen="$(cat "${tmp}/cp-card-$1-${session_id}-${agent_id}" 2>/dev/null)"
@@ -83,68 +129,105 @@ deliver_cards() {
 }
 
 ################ agent: the main session dispatched the referee this turn ################
-# read by hooks/stop-gate; the transcript window alone resets at a task notification
+# read by hooks/stop-gate. Only the agent's type counts: a general agent asked to summarize
+# referee reports is not the referee.
 case "$tool" in
   Agent|Task)
-    [ "$agent_id" = "main" ] && printf '%s' "$payload" | grep -q 'referee' \
-      && { : 2>/dev/null > "${tmp}/cp-ref-dispatched-${session_id}"; }
+    [ -n "$session_id" ] || exit 0
+    case "$(field subagent_type)" in *referee*)
+      if [ "$agent_id" = "main" ]; then
+        : 2>/dev/null > "${tmp}/cp-ref-dispatched-${session_id}"
+        # a dispatch made after late files ran covers them
+        [ -s "${tmp}/cp-ref-late-${session_id}" ] && { : 2>/dev/null > "${tmp}/cp-ref-late-dispatched-${session_id}"; }
+      fi ;;
+    esac
     exit 0 ;;
 esac
 
 ################ web search and fetch: the acquisition card ################
 case "$tool" in
   WebSearch|WebFetch)
+    [ -n "$session_id" ] || exit 0
     card_due acquisition && deliver_cards acquisition
     exit 0 ;;
 esac
 
-################ bash: cards, then the referee request ################
+################ bash: inline code, cards, then the referee request ################
 if [ "$tool" = "Bash" ]; then
-  cmd="$(raw_field command)"
+  cmd="$(raw_field command | unjson)"
   [ -n "$cmd" ] || exit 0
-  bnd='(^|[;&|(]|\\n|[[:space:]])'
   cwd="$(field cwd)"; cwd="${cwd:-${PWD:-.}}"
-  # quoted strings (a commit message, inline -e code) are dropped before looking for a runner
-  bare="$(printf '%s' "$cmd" | sed -E 's/\\"([^\\]|\\[^"])*\\"//g; '"s/'[^']*'//g")"
+  lines="$(printf '%s' "$cmd" | cut_command)"
 
-  # inline code: -e / -c, a heredoc or pipe into the interpreter, a script made by redirection.
-  # R and Julia are denied when the command reads data or holds a choice line, Python when it
-  # names a data library (python -c is also tooling). No state: the retry must be a file.
-  case "$cmd" in *Rscript*|*julia*|*python*|*"R "*|*.R*|*.r*|*.jl*|*.py*|*.qmd*|*.Rmd*)
-    nb='[^;&|\]*'; rj=0; py=0
-    printf '%s' "$bare" | grep -Eq "${bnd}(Rscript|R)[[:space:]](${nb}[[:space:]])?-e([[:space:]]|\$)|${bnd}julia[[:space:]](${nb}[[:space:]])?(-e|-E|--eval|--print)([[:space:]=]|\$)|${bnd}(Rscript|R|julia)[[:space:]]${nb}<<|[|][[:space:]]*(Rscript|R|julia)([[:space:]]+-[^[:space:];&|]*)*[[:space:]]*(\$|[;&|]|\\\\n)|(>|${bnd}tee[[:space:]]+(-a[[:space:]]+)?)[[:space:]]*[^[:space:];&|<>()]+\\.(R|r|jl|Rmd|rmd|qmd)([[:space:];&|<)]|\\\\n|\$)" && rj=1
-    printf '%s' "$bare" | grep -Eq "${bnd}python3?[[:space:]](${nb}[[:space:]])?-c([[:space:]]|\$)|${bnd}python3?[[:space:]]${nb}<<|[|][[:space:]]*python3?([[:space:]]+-[^[:space:];&|]*)*[[:space:]]*(\$|[;&|]|\\\\n)|(>|${bnd}tee[[:space:]]+(-a[[:space:]]+)?)[[:space:]]*[^[:space:];&|<>()]+\\.py([[:space:];&|<)]|\\\\n|\$)" && py=1
-    hit=0
-    if [ "$rj" = 1 ]; then
-      reads='read[._](csv2?|table|delim|tsv|dta|parquet|feather|rds|excel|xlsx?|fwf|sas|stata|fst|json)|readRDS\(|fread\(|(^|[^A-Za-z0-9_.])load\(|open_dataset|qread\(|vroom\(|haven::|readxl::|CSV\.(read|File)|@load|jldopen|dbGetQuery|dbReadTable'
-      printf '%s' "$cmd" | grep -Eq "$reads" && hit=1
-      [ "$hit" = 0 ] && printf '%s' "$cmd" | awk '{ gsub(/\\n/, "\n"); print }' | sed -E 's/[\\"]//g' \
-        | grep -Eqf <(grep -vE '^[[:space:]]*(#|$)' "${text_dir}/choice-patterns" 2>/dev/null) 2>/dev/null && hit=1
-    fi
-    [ "$py" = 1 ] && printf '%s' "$cmd" | grep -Eq 'pandas|numpy|statsmodels|pyfixest|linearmodels|sklearn|polars' && hit=1
-    if [ "$hit" = 1 ]; then
-      t="$(cat "${text_dir}/inline-code.md" 2>/dev/null)" && [ -n "$t" ] && { deny "$t"; exit 0; }
-    fi ;;
-  esac
-
-  runs=0
-  printf '%s' "$bare" \
-    | grep -Eq "${bnd}(Rscript|R[[:space:]]+(-e|-f|--vanilla|CMD[[:space:]]+BATCH)|julia|python3?|quarto[[:space:]]+render|make|snakemake|sbatch|srun)([[:space:]]|\\\\n|;|$)" && runs=1
-  # a shell wrapper is a run when it submits to SLURM or calls an interpreter
-  if [ "$runs" = 0 ]; then
-    while IFS= read -r f; do
-      [ -n "$f" ] || continue
-      case "$f" in /*) ;; *) f="${cwd}/${f}" ;; esac
-      grep -Eq '^[[:space:]]*(srun[[:space:]]+)?(Rscript|julia|python3?|sbatch|srun)[[:space:]]|^#SBATCH' "$f" 2>/dev/null && runs=1
-    done <<EOF
-$(printf '%s' "$bare" | grep -oE "${bnd}((bash|sh|zsh)[[:space:]]+(-[a-z]+[[:space:]]+)*|\\./)[^[:space:];&|()]+\\.sh" | sed -E 's/^.*[[:space:]]//; s/^(\\\\n|[;&|(])+//')
-EOF
+  # inline code: R and Julia are denied when the command reads data or holds a choice line,
+  # Python when it names a data library (python -c is also tooling). No state: the retry must
+  # be a file.
+  rj=0; py=0; hit=0
+  matches inline-rj "$lines" && rj=1
+  matches inline-py "$lines" && py=1
+  if [ "$rj" = 1 ]; then
+    matches data-read "$cmd" && hit=1
+    [ "$hit" = 0 ] && [ -n "$(printf '%s\n' "$cmd" | choice_lines)" ] && hit=1
   fi
+  [ "$py" = 1 ] && matches data-lib "$cmd" && hit=1
+  if [ "$hit" = 1 ]; then
+    t="$(cat "${text_dir}/inline-code.md" 2>/dev/null)" && [ -n "$t" ] && { deny "$t"; exit 0; }
+  fi
+  [ -n "$session_id" ] || exit 0
+
+  # a relative path in the command is looked up under each cd target, the last first, then the cwd
+  dirs="$(printf '%s\n' "$lines" | sed -nE 's/^[;&|(){}]? *cd +([^ <>]+).*$/\1/p' \
+    | while IFS= read -r d; do case "$d" in (/*) printf '%s\n' "$d" ;; (*) printf '%s\n' "${cwd}/${d}" ;; esac; done \
+    | awk '{ a[NR] = $0 } END { for (i = NR; i > 0; i--) print a[i] }'; printf '%s\n' "$cwd")"
+  find_file() {
+    case "$1" in /*) [ -f "$1" ] && printf '%s' "$1"; return 0 ;; esac
+    local d
+    while IFS= read -r d; do [ -f "${d}/$1" ] && { printf '%s' "${d}/$1"; return 0; }; done <<EOF
+$dirs
+EOF
+  }
+  # the file a run or a wrapper names: the last word of each match of tag $1 in the cut command $2
+  named_files() { printf '%s\n' "$2" | grep -Eo -f <(patterns "$1") 2>/dev/null | sed -E 's/ $//; s/.* //; s/^[;&|(){}]//'; }
+  # a Python file run is analysis when the file names a data library
+  data_python() {
+    local f p
+    while IFS= read -r f; do
+      [ -n "$f" ] && p="$(find_file "$f")" && [ -n "$p" ] && grep -Eq -f <(patterns data-lib) "$p" 2>/dev/null && return 0
+    done <<EOF
+$(named_files run-python "$1")
+EOF
+    return 1
+  }
+  # a wrapper or make is analysis when its file, cut the same way, holds a run
+  wrapper_runs() {
+    local f p body
+    while IFS= read -r f; do
+      [ -n "$f" ] && p="$(find_file "$f")" && [ -n "$p" ] || continue
+      body="$(cut_file "$p")"
+      { matches run "$body" || matches wrapper-run "$body" || data_python "$body"; } && return 0
+    done <<EOF
+$(named_files wrapper "$1"; matches make "$1" && printf 'Makefile\nmakefile\nGNUmakefile\n')
+EOF
+    return 1
+  }
+
+  # runs: analysis code ran (the referee request, the Choices gate); any: some script or inline
+  # code ran (the acquisition card looks for a web call in it)
+  runs=0; any=0
+  matches run "$lines" && runs=1
+  [ "$rj" = 1 ] && matches inline-run "$cmd" && runs=1
+  [ "$runs" = 0 ] && data_python "$lines" && runs=1
+  [ "$runs" = 0 ] && wrapper_runs "$lines" && runs=1
+  { [ "$runs" = 1 ] || [ "$rj" = 1 ] || [ "$py" = 1 ] || matches run-python "$lines"; } && any=1
+  start="$(patterns cmd)"
+
   due=""
-  if printf '%s' "$cmd" | grep -Eq "${bnd}git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+commit([[:space:]]|$)"; then
+  if printf '%s\n' "$lines" | grep -Eq "${start}git( +-C +[^ <>]+)? +commit( |\$)"; then
     card_due commit && due="commit"
   fi
-  if [ "$runs" = 1 ] && card_due acquisition; then
+  if printf '%s\n' "$lines" | grep -Eq "${start}(curl|wget)( |\$)" && card_due acquisition; then
+    due="${due:+${due} }acquisition"
+  elif [ "$any" = 1 ] && card_due acquisition; then
     acq='requests\.(get|post|Session)|import requests|httr2?::|library\(httr2?\)|rvest|read_html\(|urllib|httpx|aiohttp|selenium|playwright|scrapy|BeautifulSoup|HTTP\.(get|post|request)|download\.file\(|api_key|API_KEY|tidycensus|fredr|censusapi'
     hit=0
     printf '%s' "$cmd" | grep -Eq "$acq" && hit=1
@@ -153,7 +236,7 @@ EOF
       case "$f" in /*) ;; *) f="${cwd}/${f}" ;; esac
       grep -Eq "$acq" "$f" 2>/dev/null && hit=1
     done <<EOF
-$(printf '%s' "$cmd" | grep -oE "[^[:space:]\\\\\"';&|()]+\.(R|r|py|jl|Rmd|qmd)([^A-Za-z0-9_]|$)" | sed -E 's/[^A-Za-z0-9_]$//')
+$(printf '%s' "$cmd" | grep -oE "[^[:space:]\\\"';&|()]+\.(R|r|py|jl|Rmd|qmd)([^A-Za-z0-9_]|$)" | sed -E 's/[^A-Za-z0-9_]$//')
 EOF
     [ "$hit" = 1 ] && due="${due:+${due} }acquisition"
   fi
@@ -166,8 +249,33 @@ EOF
   [ "$agent_id" = "main" ] && { : 2>/dev/null > "${tmp}/cp-turn-code-${session_id}"; }
   pending="${tmp}/cp-ref-pending-${session_id}"
   requested="${tmp}/cp-ref-requested-${session_id}"
-  [ -s "$pending" ] && [ ! -e "$requested" ] || exit 0
+  [ -s "$pending" ] || exit 0
+  if [ "${CP_CLIENT:-}" = codex ] && [ -s "$requested" ]; then
+    # Preserve earlier files if more code runs while Codex is reading the first batch.
+    sort -u -o "$pending" "$requested" "$pending" 2>/dev/null || exit 0
+  elif [ -e "$requested" ]; then
+    # more code with new choice lines ran after this turn's request
+    { [ "${CP_CLIENT:-}" = codex ] || [ "$agent_id" != "main" ]; } && exit 0
+    if [ -e "${tmp}/cp-ref-dispatched-${session_id}" ]; then
+      # the referee is reading or has reported: these files are late. Ask for one more read,
+      # once per round; a dispatch ends the round (cp-ref-late-dispatched).
+      late="${tmp}/cp-ref-late-${session_id}"
+      [ -e "${tmp}/cp-ref-late-dispatched-${session_id}" ] && rm -f "$late" "${tmp}/cp-ref-late-dispatched-${session_id}" 2>/dev/null
+      first=1; [ -s "$late" ] && first=0
+      cat "$pending" 2>/dev/null >> "$late" && sort -u -o "$late" "$late" 2>/dev/null && rm -f "$pending" 2>/dev/null || exit 0
+      [ "$first" = 1 ] || exit 0
+      ask="$(cat "${text_dir}/referee-again.md" 2>/dev/null)" && [ -n "$ask" ] || exit 0
+      files="$(tr -d '\\"' < "$late" | awk 'NF' | paste -sd ',' - | sed 's/,/, /g')"
+      context "${ask//\{files\}/$files}"
+      exit 0
+    fi
+    # not dispatched yet: one dispatch covers every file, so the request is made again with all
+    sort -u -o "$pending" "$requested" "$pending" 2>/dev/null || exit 0
+  fi
   mv "$pending" "$requested" 2>/dev/null || exit 0
+  if [ "${CP_CLIENT:-}" = codex ]; then
+    rm -f "${tmp}/cp-codex-reviewed-${session_id}" "${tmp}/cp-codex-reading-${session_id}"
+  fi
   # a subagent's run makes the referee due for the main session's Stop; the subagent hears nothing
   [ "$agent_id" = "main" ] || exit 0
   ask="$(cat "${text_dir}/referee-request.md" 2>/dev/null)" && [ -n "$ask" ] || exit 0
@@ -178,20 +286,39 @@ fi
 
 ################ write and edit: the voice, then the choice lines ################
 case "$tool" in Write|Edit) ;; *) exit 0 ;; esac
-path="$(field file_path)"
-case "$path" in
-  *.R|*.r|*.Rmd|*.rmd|*.qmd) lang=r ;;
-  *.jl) lang=julia ;;
-  *.py) lang=python ;;
-  *) exit 0 ;;
-esac
+[ -n "$session_id" ] || exit 0
+path="${CP_PATCH_FILE_PATH:-$(field file_path)}"
+lang="$(patterns suffix | awk -v s="${path##*.}" '$1 == s { print $2; exit }')"
+[ -n "$lang" ] || exit 0
 
 # the rule texts live in hooks/text/ (one file per rule); a missing file means stay silent
 voice="$(cat "${text_dir}/voice-${lang}.md" 2>/dev/null)" && [ -n "$voice" ] || exit 0
 choices="$(cat "${text_dir}/choices-in-script.md" 2>/dev/null)" && [ -n "$choices" ] || exit 0
 reminder="$(cat "${text_dir}/voice-reminder.md" 2>/dev/null)" && [ -n "$reminder" ] || exit 0
 
+# per agent and language: "voice" once the voice was given as context (an edit, an overwrite),
+# "refused" once the first new script was refused; only the refusal stops the refusal (an empty
+# file is from an older version, which wrote one for either)
 state="${tmp}/cp-voice-${session_id}-${agent_id}-${lang}"
+st="$(cat "$state" 2>/dev/null)"
+[ -f "$state" ] && [ -z "$st" ] && st=refused
+deny_first_write() {
+  # R and Julia also get the author's econometric standards.
+  local standards=""
+  [ "$lang" != python ] && standards="$(cat "${text_dir}/author-standards.md" 2>/dev/null)"
+  deny "Causal Powers: before the first new ${lang} script of this session, write it in the author's voice, not yours. ${voice}${standards:+ ${standards}} ${choices} Rewrite the file in this voice and write it again; this notice appears once per session."
+  exit 0
+}
+
+# Preflight every new file in a Codex patch before recording any choices.
+if [ "${CP_PATCH_PREFLIGHT:-}" = 1 ]; then
+  if [ "$st" != refused ] && [ "$tool" = "Write" ] && [ ! -e "$path" ]; then
+    printf refused 2>/dev/null > "$state" || exit 0
+    deny_first_write
+  fi
+  exit 0
+fi
+
 # count code writes per agent; re-fire a short reminder every 10th write and on this agent's
 # first write after a compaction (the epoch it last wrote in is older than the current one)
 count_file="${tmp}/cp-voice-count-${session_id}-${agent_id}"
@@ -203,48 +330,93 @@ last="$(cat "$epoch_file" 2>/dev/null)"
 case "$last" in ''|*[!0-9]*) ;; *) [ "$last" -lt "$epoch" ] && refresh=1 ;; esac
 printf '%s' "$epoch" 2>/dev/null > "$epoch_file" || true
 [ $((n % 10)) -eq 0 ] && refresh=1
-first=0
-[ -f "$state" ] || { first=1; : 2>/dev/null > "$state" || exit 0; }
-
 out=""
-if [ "$first" = 0 ] && [ "$refresh" = 0 ]; then
-  :
-elif [ "$first" = 0 ]; then
-  out="$(context "${reminder} ${choices}")"
-elif [ "$tool" = "Write" ] && [ ! -e "$path" ]; then
+if [ "$st" != refused ] && [ "$tool" = "Write" ] && [ ! -e "$path" ]; then
   # denied: the write does not happen, so its choice lines are recorded on the rewrite
-  # R and Julia also get the author's econometric standards (missing file: the deny goes out without them)
-  standards=""
-  [ "$lang" != python ] && standards="$(cat "${text_dir}/author-standards.md" 2>/dev/null)"
-  deny "Causal Powers: before the first new ${lang} script of this session, write it in the author's voice, not yours. ${voice}${standards:+ ${standards}} ${choices} Rewrite the file in this voice and write it again; this notice appears once per session."
-  exit 0
-else
+  printf refused 2>/dev/null > "$state" || exit 0
+  deny_first_write
+elif [ -z "$st" ]; then
+  printf voice 2>/dev/null > "$state" || exit 0
   out="$(context "Causal Powers: ${voice} If this file was written by the author, its own style wins over this summary. ${choices}")"
+elif [ "$refresh" = 1 ]; then
+  out="$(context "${reminder} ${choices}")"
 fi
 
 # the main session wrote analysis code this user turn (read by hooks/stop-gate); a .py counts
-# only when it is data code, as in the gate's transcript check
+# only when the text it writes names a data library (the payload's cwd or path does not count)
+if [ "$tool" = "Edit" ]; then key=new_string; else key=content; fi
+written="$(raw_field "$key" | unjson)"
 if [ "$agent_id" = "main" ]; then
-  if [ "$lang" != python ] || printf '%s' "$payload" | grep -Eq 'pandas|numpy|statsmodels|pyfixest|linearmodels|sklearn|polars'; then
+  if [ "$lang" != python ] || matches data-lib "$written"; then
     : 2>/dev/null > "${tmp}/cp-turn-code-${session_id}"
   fi
 fi
 
-# choice lines: other subagents' writes count (the referee's never reach this point)
-case "$agent_type" in *referee*) ;; *)
-  patterns="${text_dir}/choice-patterns"
-  if [ "$tool" = "Edit" ]; then key=new_string; else key=content; fi
-  seen="${tmp}/cp-ref-seen-${session_id}"
-  new="$(raw_field "$key" | awk '{ gsub(/\\n/, "\n"); print }' \
-    | sed -E 's/\\t/ /g; s/[\\"]//g; s/[[:space:]]*#.*$//; s/[[:space:]]+/ /g; s/^ //; s/ $//' \
-    | grep -Ef <(grep -vE '^[[:space:]]*(#|$)' "$patterns" 2>/dev/null) 2>/dev/null \
-    | sort -u | grep -vxFf <(cat "$seen" 2>/dev/null) 2>/dev/null)"
-  if [ -n "$new" ] && printf '%s\n' "$new" 2>/dev/null >> "$seen"; then
-    pending="${tmp}/cp-ref-pending-${session_id}"
-    grep -qxF "$path" "$pending" 2>/dev/null || printf '%s\n' "$path" 2>/dev/null >> "$pending" || true
+# An Edit read in place, in the file as the edit leaves it. Prints three kinds of line: P, the
+# line that opened each ( or [ still open where the change starts; N, the full lines the edit
+# changes, as they will be; O, the same lines as they were. Lines the old and the new text share
+# at either end are context, not change, and are left out. Quoted strings and comments are
+# dropped before brackets are counted. Approximate: nothing is printed when the old text is not
+# found (a \uXXXX escape, a file not yet written).
+edit_context() {
+  [ -f "$path" ] || return 0
+  CP_OLD="$1" CP_NEW="$2" awk '
+    BEGIN { RS = "\001"; old = ENVIRON["CP_OLD"]; new = ENVIRON["CP_NEW"] }
+    { file = file $0 }
+    END {
+      if (old == "" || old == new) exit
+      p = index(file, old); if (!p) exit
+      before = substr(file, 1, p - 1); after = substr(file, p + length(old))
+      t = before; first = gsub(/\n/, "", t) + 1
+      t = old; o_end = first + gsub(/\n/, "", t)
+      t = new; n_end = first + gsub(/\n/, "", t)
+      split(file, F, "\n"); split(before new after, L, "\n")
+      while (first <= o_end && first <= n_end && F[first] == L[first]) first++
+      while (o_end >= first && n_end >= first && F[o_end] == L[n_end]) { o_end--; n_end-- }
+      if (first > o_end && first > n_end) exit
+      top = 0
+      for (i = 1; i < first; i++) {
+        s = L[i]
+        if (s !~ /[][()]/) continue
+        gsub(/"[^"]*"/, "", s); gsub(/\047[^\047]*\047/, "", s); sub(/#.*$/, "", s)
+        n = length(s)
+        for (j = 1; j <= n; j++) {
+          c = substr(s, j, 1)
+          if (c == "(" || c == "[") stack[++top] = i
+          else if ((c == ")" || c == "]") && top > 0) top--
+        }
+      }
+      last = 0
+      for (k = 1; k <= top; k++) if (stack[k] != last) { last = stack[k]; print "P " L[last] }
+      for (i = first; i <= n_end; i++) print "N " L[i]
+      for (i = first; i <= o_end; i++) print "O " F[i]
+    }' "$path" 2>/dev/null
+}
+
+# choice lines: other subagents' writes count (the referee's never reach this point). From an
+# Edit, the full lines it changes count as its text does. When none of them is a choice line but
+# the change sits inside a call that is one (one argument of a join or an estimator), or removes
+# one, the change itself is recorded, as "before => after".
+seen="${tmp}/cp-ref-seen-${session_id}"
+full=""; stmt=""
+if [ "$tool" = "Edit" ]; then
+  ctx="$(edit_context "$(raw_field old_string | unjson)" "$written")"
+  if [ -n "$ctx" ]; then
+    open="$(printf '%s\n' "$ctx" | sed -n 's/^P //p')"
+    now="$(printf '%s\n' "$ctx" | sed -n 's/^N //p')"; was="$(printf '%s\n' "$ctx" | sed -n 's/^O //p')"
+    full="$(printf '%s\n' "$now" | choice_lines)"
+    if [ -z "$full" ] && [ -n "$(printf '%s\n%s\n' "$open" "$was" | choice_lines)" ]; then
+      key_was="$(printf '%s\n%s\n' "$open" "$was" | normalize | awk 'NF' | paste -sd ' ' -)"
+      key_now="$(printf '%s\n%s\n' "$open" "$now" | normalize | awk 'NF' | paste -sd ' ' -)"
+      [ "$key_was" != "$key_now" ] && stmt="${key_was} => ${key_now}"
+    fi
   fi
-  ;;
-esac
+fi
+new="$({ printf '%s\n' "$written" | choice_lines; printf '%s\n%s\n' "$full" "$stmt"; } | awk 'NF' | sort -u | grep -vxFf <(cat "$seen" 2>/dev/null) 2>/dev/null)"
+if [ -n "$new" ] && printf '%s\n' "$new" 2>/dev/null >> "$seen"; then
+  pending="${tmp}/cp-ref-pending-${session_id}"
+  grep -qxF "$path" "$pending" 2>/dev/null || printf '%s\n' "$path" 2>/dev/null >> "$pending" || true
+fi
 
 [ -n "$out" ] && printf '%s\n' "$out"
 exit 0

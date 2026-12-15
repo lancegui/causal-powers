@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 #
-# install-codex.sh — install Causal Powers into Codex or OpenCode.
+# install-codex.sh — skills-only fallback for Codex or OpenCode, or Codex referee.
+# For trusted hooks use the native plugin. See docs/platforms/codex-tools.md.
+#   ./scripts/install-codex.sh --referee-only  # optional named agent for the plugin
 #
 # Both agents load `SKILL.md` skills and an `AGENTS.md` discipline file, so one
 # installer serves both. It copies the skills into the directory the agent scans
@@ -37,13 +39,14 @@ CACHE="${CAUSAL_POWERS_HOME:-$HOME/.causal-powers}"
 BEGIN="<!-- causal-powers:begin (managed by install-codex.sh — do not edit between markers) -->"
 END="<!-- causal-powers:end -->"
 
-SCOPE="user"; PROJECT_DIR=""; UNINSTALL=0; AGENT="codex"; LINK=0
+SCOPE="user"; PROJECT_DIR=""; UNINSTALL=0; AGENT="codex"; LINK=0; REFEREE=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --project)    SCOPE="project"; PROJECT_DIR="${2:-$PWD}"; shift 2 ;;
     --project=*)  SCOPE="project"; PROJECT_DIR="${1#*=}"; shift ;;
     --opencode)   AGENT="opencode"; shift ;;
     --codex)      AGENT="codex"; shift ;;
+    --referee-only) REFEREE=1; shift ;;
     --symlink)    LINK=1; shift ;;
     --uninstall)  UNINSTALL=1; shift ;;
     -h|--help)    sed -n '3,36p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
@@ -91,6 +94,32 @@ else
   SKILLS_DIR="$HOME/.agents/skills"
   AGENTS_FILE="${CODEX_HOME:-$HOME/.codex}/AGENTS.md"
 fi
+
+# Codex loads custom agent definitions outside the plugin cache. Keep this
+# separate so a plugin install never needs a second copy of skills or the card.
+if [ "$REFEREE" = 1 ]; then
+  [ "$AGENT" = codex ] && [ "$LINK" = 0 ] || die "--referee-only is for Codex and copies one file"
+  dest="${CODEX_HOME:-$HOME/.codex}/agents"
+  [ "$SCOPE" != project ] || dest="$PROJECT_DIR/.codex/agents"
+  role="causal-powers-referee.toml"
+  marker="# Managed by Causal Powers --referee-only"
+  [ ! -L "$dest/$role" ] || die "refusing to overwrite a symlink at $dest/$role"
+  if [ -e "$dest/$role" ] && [ "$(head -1 "$dest/$role")" != "$marker" ]; then
+    die "unmanaged agent already exists at $dest/$role"
+  fi
+  if [ "$UNINSTALL" = 1 ]; then
+    rm -f "$dest/$role"
+  else
+    [ -s "$SRC/codex/agents/$role" ] || die "missing $role in this version"
+    mkdir -p "$dest"
+    { echo "$marker"; cat "$SRC/codex/agents/$role"; } > "$dest/$role"
+    echo "Installed $dest/$role. Start a new Codex session."
+  fi
+  exit 0
+fi
+
+# Never write through the source repository's AGENTS.md symlink.
+[ ! -L "$AGENTS_FILE" ] || die "refusing to edit a symlink at $AGENTS_FILE"
 
 # --- uninstall ----------------------------------------------------------------
 if [ "$UNINSTALL" -eq 1 ]; then
@@ -140,9 +169,11 @@ echo "$([ "$LINK" -eq 1 ] && echo Symlinked || echo Installed) $n skills -> $SKI
 # directory they were installed to, as hooks/session-start does on Claude Code.
 python3 - "$AGENTS_FILE" "$SRC/hooks/session-context.md" "$BEGIN" "$END" "$VERSION" "$SKILLS_DIR" <<'PY'
 import sys
+from pathlib import Path
 agents, src, begin, end, version, skills_dir = sys.argv[1:7]
 block = open(src).read().rstrip("\n")
-block += f"\n\nThe reference files are under {skills_dir}/. Commands: roadmap, referee, choices, check, voice, tidy."
+block += f"\n\nCausal Powers package root: {Path(src).parent.parent}"
+block += f"\n\nThe reference files are under {skills_dir}/. Commands: roadmap, referee, choices, check, voice, tidy, consolidate (diagnose is Claude Code only)."
 managed = f"{begin}\n<!-- causal-powers:v{version} -->\n{block}\n{end}\n"
 try: cur = open(agents).read()
 except FileNotFoundError: cur = ""
@@ -162,6 +193,6 @@ if [ "$AGENT" = "opencode" ]; then PRETTY="OpenCode"; TOOLMAP="opencode-tools.md
 echo
 echo "Done. Restart $PRETTY (or run /skills) to pick up the files."
 echo "  • The card (always on) is the managed block in: $AGENTS_FILE"
-echo "  • Reference files and the six commands (roadmap, referee, choices, check, voice, tidy): $SKILLS_DIR"
-echo "  • No hooks run on $PRETTY. What differs, and the tool names: $SRC/docs/platforms/$TOOLMAP"
+echo "  • Reference files and the seven commands (roadmap, referee, choices, check, voice, tidy, consolidate; diagnose is Claude Code only): $SKILLS_DIR"
+echo "  • This fallback installs no hooks. See $SRC/docs/platforms/$TOOLMAP"
 echo "  • Update later: re-run this script.  Remove: re-run with --uninstall$([ "$AGENT" = opencode ] && echo ' --opencode')"

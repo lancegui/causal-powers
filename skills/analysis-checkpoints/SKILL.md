@@ -6,9 +6,9 @@ disable-model-invocation: true
 
 # Analysis checkpoints
 
-**Restoring is the model's call; changing is the user's.** A fix that returns the computation to what was agreed (a key meant to be unique, a wrong join type, a units error, a broken date parse) is applied and reported. A change to the design, estimand, sample, specification or metric is brought to the user before it is used.
+**Restoring is the model's call; changing is the user's.** A fix that returns the computation to what was agreed (a wrong join key or type, a units error, a broken date parse) is applied and reported. A change to the design, estimand, sample, specification or metric is brought to the user before it is used.
 
-**A restoring fix cites a written line.** The brief, the plan or a record in `docs/analysis/decisions.yaml` must say what the intended behaviour was. Without that line, the fix is a design choice.
+**A restoring fix cites a written line.** The study brief (`docs/analysis/brief.md`), the plan or an entry in `docs/analysis/decisions.yaml` must say what the intended behaviour was. Without that line, or when the fix changes who is in the sample or what is estimated, it is asked first.
 
 **A restoring fix that moves a seen number is applied and disclosed, never held back.** An echoed intermediate (a row count, a quick diagnostic in chat) gets its old and new value inline. A reported number, or anything in a deliverable, gets the change as its own note before further work builds on it.
 
@@ -40,15 +40,15 @@ Approving a roadmap step approves the step. How it is built is settled only wher
 | Kind of change | Number not yet shown | Echoed intermediate | Reported or in a deliverable |
 |---|---|---|---|
 | Restoring, with a cited line | apply, report | apply, old and new inline | apply, own note before building further |
-| Not restoring, or no cited line | ask first | ask first | ask first |
+| No cited line, or it changes the sample or estimand | ask first | ask first | ask first |
 
-During a data build's first phase, a dedup that is more than trivial is asked about even when it looks like a restoration.
+Dropped rows are asked about whatever their number, a trivial dedup and an exact duplicate included: once per source, and the answer is recorded as a ruling.
 
 ## Running a checkpoint
 
-Name the decision plainly and show what surfaced it. Give two or more options with what each does to the result, numbers where cheap. Recommend one, with the reason. Then wait. The unresolved choice stays out of analysis files, specification code and results until the user answers. Work the choice does not touch continues.
+Name the decision plainly and show what surfaced it. Give two or more options with what each does to the result, in numbers already computed or cheap to count; no alternative specification is run to fill one. Recommend one, with the reason. Then wait. The unresolved choice stays out of analysis files, specification code and results until the user answers. Work the choice does not touch continues.
 
-Several gates known at the same moment go in one message, each named so the user can approve or redirect them one by one. A plan that already writes out the build steps covers the first roadmap.
+Several gates known at the same moment go in one message, each named so the user can approve or redirect them one by one.
 
 A worked case. Debugging a large near-clinic effect turned up a 2016 recording jump that was uneven across cities, which a near-versus-far difference-in-differences would read as the effect. Options: a triple difference absorbing the jump; keep the design and state the caveat; drop the cities with the jump. The recommendation was the triple difference, but it departs from the plan, so it was put to the user before any of it was written. Writing it first and presenting it as the fix is the failure.
 
@@ -66,4 +66,4 @@ Each record in `decisions.yaml` carries `scope`: global (unit of observation, sa
 
 ## After the user decides
 
-Record the approved change in `docs/analysis/decisions.yaml` with its scope and reason; a departure from a locked plan is recorded against the plan as well. Resume from the approved state.
+Record the approved change once, dated, with its scope and reason: in `docs/analysis/decisions.yaml` if the project has one, else in `docs/LESSONS.md`. A departure from a locked plan is recorded against the plan as well. Resume from the approved state.

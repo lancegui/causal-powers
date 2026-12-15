@@ -13,7 +13,7 @@ Claude Code tool the files name.
   red-lines and the index of references. `scripts/install-codex.sh --project .`
   writes it as a managed block in `<repo>/AGENTS.md` and copies `skills/` to
   `<repo>/.agents/skills`.
-- **The reference files and the six commands.** Copilot discovers each
+- **The reference files and the seven commands.** Copilot discovers each
   `SKILL.md` and offers it through its `skill` tool.
   `disable-model-invocation` is a Claude Code field, so a reference may be
   offered from its description. Read one by path when the card's index points
@@ -21,8 +21,8 @@ Claude Code tool the files name.
   re-injects the full body on every call.
 - **Three hooks, where the host runs plugin hooks.** `session-start`,
   `plan-resume` and `prompt-nudges` emit Copilot's output shape when
-  `COPILOT_CLI` is set. The write and run hook, the referee request and the Stop
-  gate are Claude Code only.
+  `COPILOT_CLI` is set. Copilot lacks the write and run checks, referee request
+  and Stop gate provided here for Claude Code and local Codex.
 
 ## What does not carry over
 

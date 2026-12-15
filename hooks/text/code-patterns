@@ -1,0 +1,103 @@
+# Analysis code: when a write or a Bash command counts. One definition, read by hooks/script-voice
+# at the call and by skills/diagnose/scripts/diagnose-session.py afterwards, so the two agree.
+# Each line is a tag, spaces, then the value. Lines starting with # and blank lines are skipped.
+#
+# A run (the referee request and the Choices gate read it):
+#   R or Julia running a script file: Rscript a.R, R CMD BATCH a.R, R < a.R, julia -t 8 a.jl;
+#   quarto render, snakemake, sbatch (a submission is a run);
+#   Python running a .py file whose text names a data library; python3 tool.py without one is
+#   tooling, and so is python -m anything;
+#   a shell wrapper (bash run.sh, ./run.sh) or make, when the wrapper or the Makefile holds a run
+#   or calls Rscript or julia (a file is looked up under each cd target, the last first, then
+#   the session cwd);
+#   inline R or Julia (Rscript -e) that sources, includes or renders a file.
+# Not a run: an interpreter with no script file (python3 --version, Rscript -e with no source),
+# and a runner word that is not where a command starts (which julia, grep Rscript, echo make).
+# The interpreter may be called by path or version (/usr/local/bin/Rscript, .venv/bin/python,
+# python3.11), after a prefix (env, nohup, VAR=1, uv run, conda run -n env), or in bash -c '...'.
+#
+# Inline code (refused when it is analysis): R or Julia given code by -e, a heredoc or a pipe, or
+# a script made by shell redirection; analysis when it reads data (data-read) or holds a line of
+# hooks/text/choice-patterns. Python by -c, a heredoc, a pipe or redirection; analysis when it
+# names a data library (data-lib).
+#
+# How both readers cut a Bash command before matching: lift the body of bash -c '...' (also sh
+# and zsh, flags ending in c) out of its quotes; remove every quoted string; tabs become spaces;
+# start a new line at each newline and before each of ; & | ( ) { } so a line is one simple
+# command that begins with at most one of them. Each regex is matched against each line.
+# <cmd> stands for the cmd value: the start of a command, its prefixes, and a directory.
+#
+# Dialect: each regex must mean the same to grep -E (BSD and GNU, run with LC_ALL=C) and to
+# Python re. So no [[:classes:]], no backslash letters (\s \d \w \b), no (? groups, no
+# backreferences, no backslash inside brackets, no brace outside an interval; a space is a
+# space. scripts/test-diagnose.py rejects anything else, runs both engines on the same lines,
+# and checks that the hook and the diagnose script classify one table of commands alike.
+
+cmd         ^[;&|(){}]? *((then|do|else|time|nohup|exec|command|caffeinate|xvfb-run) +|(env|nice|srun|timeout)( +-[^ <>]+( +[0-9][^ <>]*)?)*( +[0-9][^ <>]*)? +|[A-Za-z_][A-Za-z0-9_]*=[^ <>]* +|(uv|poetry|pipenv|pixi|hatch|conda|mamba|micromamba) +run( +-[^ <>]+( +[^- <>][^ <>]*)?)* +|[@+-]+)*([^ <>]*/)?
+
+# runs that are always analysis
+run         <cmd>(Rscript|R)( +[^ <>]+)* +[^ <>]+[.][Rr]( |$)
+run         <cmd>(Rscript|R)( +[^ <>]+)* *< *[^ <>]+[.][Rr]( |$)
+run         <cmd>julia(-[0-9.]+)?( +[^ <>]+)* +[^ <>]+[.]jl( |$)
+run         <cmd>quarto +render( |$)
+run         <cmd>snakemake( |$)
+run         <cmd>sbatch( |$)
+
+# a Python file run: analysis when the file (the last word of the match) names a data library
+run-python  <cmd>python([23]([.][0-9]+)?)?( +-[^ cm<>][^ <>]*)* +[^- <>][^ <>]*[.]py( |$)
+run-python  <cmd>uv +run( +-[^ <>]+( +[^- <>][^ <>]*)?)* +[^- <>][^ <>]*[.]py( |$)
+
+# a wrapper (the last word of the match) and make (Makefile, makefile or GNUmakefile): analysis
+# when the file, cut the same way, holds a run, a Python run with a data library, or a wrapper-run
+wrapper     <cmd>(bash|sh|zsh)( +-[^ <>]+)* +[^- <>][^ <>]*[.]sh( |$)
+wrapper     <cmd>[^ <>/]+[.]sh( |$)
+make        <cmd>g?make( |$)
+wrapper-run <cmd>(Rscript|julia|R +CMD +BATCH)( |$)
+
+# inline R and Julia; inline-run (R or Julia code that runs a file) is matched against the uncut command
+inline-rj   <cmd>(Rscript|R)( +-[^ <>]+)* +-e( |$)
+inline-rj   <cmd>julia(-[0-9.]+)?( +-[^ <>]+( +[0-9][^ <>]*)?)* +(-e|-E|--eval|--print)( |=|$)
+inline-rj   <cmd>(Rscript|R|julia)( +[^ <>]+)* *<<
+inline-rj   ^[|] *([^ <>]*/)?(Rscript|R|julia)( +-[^ <>]*)* *$
+inline-rj   (>|<cmd>tee( +-a)?) *[^ <>]+[.](R|r|jl|Rmd|rmd|qmd)( |<|$)
+inline-run  (^|[^A-Za-z0-9_.])(source|sys[.]source|include|render|render_site|quarto_render|tar_make|tar_make_future)[(]
+
+# inline Python
+inline-py   <cmd>python([23]([.][0-9]+)?)?( +-[^ cm<>][^ <>]*)* +-c( |$)
+inline-py   <cmd>python([23]([.][0-9]+)?)?( +[^ <>]+)* *<<
+inline-py   ^[|] *([^ <>]*/)?python([23]([.][0-9]+)?)?( +-[^ <>]*)* *$
+inline-py   (>|<cmd>tee( +-a)?) *[^ <>]+[.]py( |<|$)
+
+# R and Julia code that reads data (matched against the uncut command)
+data-read   read[._](csv2?|table|delim|tsv|dta|parquet|feather|rds|excel|xlsx?|fwf|sas|stata|fst|json)
+data-read   readRDS[(]
+data-read   fread[(]
+data-read   (^|[^A-Za-z0-9_.])load[(]
+data-read   open_dataset
+data-read   qread[(]
+data-read   vroom[(]
+data-read   haven::
+data-read   readxl::
+data-read   CSV[.](read|File)
+data-read   @load
+data-read   jldopen
+data-read   dbGetQuery
+data-read   dbReadTable
+
+# Python code that names one of these is data code: a written .py, inline Python, a run .py file
+data-lib    pandas
+data-lib    numpy
+data-lib    statsmodels
+data-lib    pyfixest
+data-lib    linearmodels
+data-lib    sklearn
+data-lib    polars
+
+# script suffixes and their voice; a written R or Julia script is always analysis code
+suffix      R r
+suffix      r r
+suffix      Rmd r
+suffix      rmd r
+suffix      qmd r
+suffix      jl julia
+suffix      py python

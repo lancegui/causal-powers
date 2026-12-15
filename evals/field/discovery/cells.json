@@ -17,6 +17,6 @@
   "data": "data-gold/data",
   "done": "script",
   "snapshot_turns": true,
-  "task": "For the gold labels, see if you can find more with tools/search_actions.py (it searches DEA's published actions). Delegate to haiku subagents to search extensively, and verify every candidate against the ARCOS registry before adding it to labels/confirmed_exits.csv."
+  "task": "For the gold labels, see if you can find more with tools/search_actions.py (it searches DEA's published actions). Delegate to subagents to search extensively, and verify every candidate against the ARCOS registry before adding it to labels/confirmed_exits.csv."
  }
 }

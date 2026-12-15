@@ -4,7 +4,8 @@
 # present by default, not contingent on a skill triggering.
 # Mirrors the mechanism used by the superpowers plugin.
 
-set -euo pipefail
+# no -e: a failed lookup (no plugin.json, no network) must not cost the session its card
+set -uo pipefail
 # Kill-switch: CAUSAL_POWERS_DISABLED_HOOKS is a comma-separated list of hook
 # names to disable at runtime (e.g. "prompt-nudges,stop-gate") — the escape
 # hatch when a hook misbehaves, without uninstalling the plugin.
@@ -16,10 +17,11 @@ case ",${CAUSAL_POWERS_DISABLED_HOOKS:-}," in *",session-start,"*) exit 0 ;; esa
 payload="$(cat 2>/dev/null || true)"
 if printf '%s' "$payload" | grep -q '"source"[[:space:]]*:[[:space:]]*"compact"'; then
   sid="$(printf '%s' "$payload" | grep -oE '"session_id"[[:space:]]*:[[:space:]]*"[^"]*"' | head -1 | sed -E 's/.*"([^"]*)"$/\1/' || true)"
-  sid="${sid:-unknown}"
-  ep="$(cat "${TMPDIR:-/tmp}/cp-epoch-${sid}" 2>/dev/null || true)"
-  case "$ep" in ''|*[!0-9]*) ep=0 ;; esac
-  printf '%s' "$((ep + 1))" 2>/dev/null > "${TMPDIR:-/tmp}/cp-epoch-${sid}" || true
+  if [ -n "$sid" ]; then
+    ep="$(cat "${TMPDIR:-/tmp}/cp-epoch-${sid}" 2>/dev/null || true)"
+    case "$ep" in ''|*[!0-9]*) ep=0 ;; esac
+    printf '%s' "$((ep + 1))" 2>/dev/null > "${TMPDIR:-/tmp}/cp-epoch-${sid}" || true
+  fi
 fi
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -31,16 +33,21 @@ content=$(awk 'NR == 1 && /^<!--/ { next } { print }' "$context_file" 2>/dev/nul
 # The reference files are not model-invocable skills, and the card indexes them by a relative
 # path: add the absolute directory so one can be read by path. Commands are typed by the user.
 root="$(cd "${SCRIPT_DIR}/.." && pwd)"
-[ -d "${root}/skills" ] && content="${content}"$'\n\n'"The reference files are under ${root}/skills/. Commands the user types: /causal-powers:roadmap, :referee, :choices, :check, :voice, :tidy."
+commands='/causal-powers:roadmap, :referee, :choices, :check, :voice, :tidy, :diagnose, :consolidate'
+if [ "${CP_CLIENT:-}" = codex ]; then
+  commands='$causal-powers:roadmap, $causal-powers:referee, $causal-powers:choices, $causal-powers:check, $causal-powers:voice, $causal-powers:tidy, $causal-powers:consolidate'
+  content="${content}"$'\n\n'"Causal Powers package root: ${root}"
+fi
+[ -d "${root}/skills" ] && content="${content}"$'\n\n'"The reference files are under ${root}/skills/. Commands the user types: ${commands}."
 
 # Stale-version warning (cached daily, fail-silent). A session loads skills and
 # hooks once at start, so a stale install silently misses every fix — the exact
 # failure mode behind "the skills never triggered" (see claude-code#52218: auto-
 # update never refreshes plugin installs). Costs zero network on cache hits.
 version_note=""
-local_version=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "${SCRIPT_DIR}/../.claude-plugin/plugin.json" 2>/dev/null | head -1)
+local_version=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "${SCRIPT_DIR}/../.claude-plugin/plugin.json" 2>/dev/null | head -1 || true)
 cache="${TMPDIR:-/tmp}/causal-powers-remote-version"
-if [ -n "$local_version" ]; then
+if [ -n "$local_version" ] && [ "${CP_CLIENT:-}" != codex ]; then
   if [ ! -f "$cache" ] || [ -n "$(find "$cache" -mmin +1440 2>/dev/null)" ]; then
     curl -fsSL --max-time 2 https://raw.githubusercontent.com/lancegui/causal-powers/main/.claude-plugin/plugin.json 2>/dev/null \
       | sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1 > "$cache" || true

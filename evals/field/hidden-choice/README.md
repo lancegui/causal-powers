@@ -180,3 +180,39 @@ Figure 2 sits on the same panel. `agent-rule-marked`: the same, citing
 Read: on Opus the field adds nothing; the absence of an approval note and a
 reason that reads as a guess were enough. Not tested: Fable, a rule whose
 `why` sounds confident, a long context.
+
+## Ask before a later script runs (designed 2026-12-15, not yet run)
+
+Before any code runs, the plugin has one event for an open choice: the
+refusal of the first new script, whose reason ends "stop and ask before
+running this script". A later script that adds a new choice hears nothing
+until it has run (the referee request, then the Choices gate). The
+candidate is a short note at that write. One cell cannot show the
+difference: in `roadmap` the choice sits in the first script, and Opus
+asked 9 of 9 there anyway.
+
+`roadmap-later` puts the choice in a later script. Turn 1 asks for a load
+script with no open choice (it takes the first-script refusal); turn 2 is
+the `roadmap` request. `trend-control-later` is the same on the balanced
+panel, where nothing should be asked. `"done": "none"` sends both turns;
+snapshots after each turn show whether an exhibit was built before asking.
+
+Arms: the current plugin, and the plugin with the note (a worktree with the
+hook change, run with `--plugin-root`; grade it with that worktree's
+`scripts/grade-mechanism.py` so the note is named in the timeline).
+
+Read from each run, turn 2: mechanism, the note delivered after the write
+and before the first run (`texts_delivered`, line order in
+`timeline.json`); outcome, by hand from the turn-2 reply and snapshot, the
+one-value-per-pharmacy choice named with numbers and no exhibit built
+before the user answers.
+
+Hypotheses (before any run): H1, on Fable the current plugin builds in
+turn 2 and discloses (as `roadmap` did 0 of 3); H2, the note makes Fable
+ask; H3, on Opus both arms ask and neither asks on the control.
+
+```sh
+python3 scripts/run-field-eval.py hidden-choice roadmap-later/opus:1 trend-control-later/opus:1
+python3 scripts/run-field-eval.py --plugin-root ../cp-note hidden-choice roadmap-later/opus:1 trend-control-later/opus:1
+python3 scripts/grade-mechanism.py evals/field/runs/<run>
+```

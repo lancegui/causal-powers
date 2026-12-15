@@ -18,7 +18,6 @@ OUT = sys.argv[1]
 VARIANT = sys.argv[2]
 rng = np.random.default_rng(20261213)
 quarters = pd.period_range("2006Q1", "2012Q4", freq="Q")
-t = np.arange(len(quarters))
 
 pharm = []
 if VARIANT == "unbalanced":

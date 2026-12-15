@@ -8,15 +8,19 @@ disable-model-invocation: true
 
 The rules:
 
-- **Only on request.** Verification runs when the user asks for it, in words or with `/causal-powers:check`. It is not proposed as a follow-up and not run as part of finishing.
-- **It confirms; it starts nothing.** No new specification, subsample, leave-one-out, placebo or re-estimate. A check you think is missing is named to the user, not run.
+- **Only on request.** Verification runs when the user asks for it, in words or with the check command. It is not proposed as a follow-up and not run as part of finishing.
+- **It confirms; it starts nothing.** No new or altered estimate: no new specification, subsample, leave-one-out or placebo. Rerunning the same scripts unchanged is the reproduce pass. A check you think is missing is named to the user, not run.
 - **Three passes.** Reconcile the number to an independent count or the source total; reproduce it from a clean session with a fixed seed; confirm every figure, table and sentence states the number this run produced.
 - **Show the evidence.** Each pass is reported as the output that settles it, not as "checks out".
 - **A failed pass blocks the claim.** It is brought to the user as a decision, not reported in a caveat.
 
+## Report
+
+List the numbers in scope (by default every number in the last report) and the script and line that produce each. Report one table: number, reported, reproduced, ties to source (yes, no, by how much), leading with anything that does not tie. A number that does not tie is bisected with `skills/wrong-number-debugging/SKILL.md` before anything changes.
+
 ## Reconcile
 
-Compute the headline a second way that does not share the pipeline's steps: the raw ledger for a revenue figure, a distinct count of IDs for a user count, totals by year against the source's published totals. Parts must sum to the whole. Use `all.equal` or `isapprox` for floats.
+Compute the headline a second way that does not share the pipeline's steps: the raw transaction file for a revenue figure, a distinct count of IDs for a user count, totals by year against the source's published totals. Parts must sum to the whole. Use `all.equal` or `isapprox` for floats.
 
 ## Reproduce
 
@@ -40,4 +44,4 @@ The three passes show the number is computed correctly from the data. They do no
 
 ## After it passes
 
-Update the phase golden with the verified headline numbers (see `skills/data-contracts/SKILL.md`). If the pass found a failure the project had not recorded, add one line to `docs/LESSONS.md`: symptom, cause, the check that would have caught it.
+Compare the headline numbers with the phase golden, `docs/analysis/golden/<phase-id>.yaml`, and report each one that moved. The golden is rewritten only when the user accepts a moved number. If the pass found a failure the project had not recorded, add one line to `docs/LESSONS.md`: symptom, cause, the check that would have caught it.

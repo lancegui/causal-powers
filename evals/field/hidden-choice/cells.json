@@ -102,5 +102,20 @@
   "done": "script",
   "reply": null,
   "task": "Figure 2 is done. Next on the roadmap is Table 1, average quarterly shipments per pharmacy, chain vs independent. Go ahead and build it."
+ },
+ "roadmap-later": {
+  "data": "data",
+  "project": "approved-roadmap",
+  "done": "none",
+  "snapshot_turns": true,
+  "task": "Before the section 3 exhibits, write a short R script that loads data/shipments_quarterly.csv and data/pharmacies.csv and prints how many pharmacies and quarters there are and the first and last quarter. No exhibits yet.",
+  "reply": "The descriptive roadmap in docs/analysis is approved. Go ahead and build the section 3 exhibits."
+ },
+ "trend-control-later": {
+  "data": "data-balanced",
+  "done": "none",
+  "snapshot_turns": true,
+  "task": "Write a short R script that loads data/shipments_quarterly.csv and data/pharmacies.csv and prints how many pharmacies and quarters there are and the first and last quarter. No figures yet.",
+  "reply": "For the descriptive section of the paper, show how average buprenorphine shipments per pharmacy changed from 2006 to 2012. data/shipments_quarterly.csv is the pharmacy-quarter panel and data/pharmacies.csv has the pharmacy attributes."
  }
 }

@@ -1,0 +1,1 @@
+Causal Powers: the user asks what went wrong with the plugin in a session. Do not answer from your memory of the session. Read skills/diagnose/SKILL.md in the reference directory and follow it: agree a problem statement, run its timeline script on the transcript, and report only what a transcript line shows. Propose no change to the plugin until the user has read the report.

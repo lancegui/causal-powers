@@ -13,8 +13,8 @@ The rules, in the order a script meets them:
 - **Print and look.** A check is a bare expression left in the script at the boundary it guards.
 - **Missing values are counted, never dropped by the check.** Removing, imputing or zero-filling them is a sample choice for the user.
 - **Estimation carries no asserts.** A model fit on a frame whose load and joins were checked in the same run needs nothing of its own.
-- **The check budget scales with the task.** Each check names the silent failure it catches; a check that cannot name one is not written.
-- **One golden per phase.** At a phase boundary, the few headline numbers are written down once so a rerun can be compared to them.
+- **The check budget is the NA map plus the join protocol.** Beyond those, each check names the threat it probes; a check that names none is not written.
+- **One golden per phase.** When a phase closes, its few headline numbers go to `docs/analysis/golden/<phase-id>.yaml`. A rerun is compared to them only when the user asks.
 
 ## At a load
 
@@ -54,7 +54,7 @@ Compare float totals with `all.equal`. In Python, `merge(..., validate="many_to_
 
 ## The check budget
 
-A script with one load and one join earns about four checks: the NA map, the duplicated-key count, the merged-in NA count, one total against the source. Nine checks on a two-file task is an inventory written inline. A check beyond the protocol answers to a threat named in this data (a format change between source years, a key the join argument does not enforce), not to a hypothetical.
+A script earns the NA map at each load and the full join protocol at each merge, and nothing by default beyond them. A further check names a threat seen in this data (a format change between source years, a key the join argument does not enforce); a check against a hypothetical is an inventory and is not written.
 
 Checks live in the pipeline script, never in a parallel set of check scripts. One project grew 55 check scripts against 9 estimation scripts while the two bugs that bit (an NA-spreading group `min()` and silently dropped rows) had no check at all. Placement is the rigor; count is not.
 
@@ -83,6 +83,8 @@ A specification, a robustness variant or a placebo run on the validated frame ad
 
 ## The phase golden
 
-At each phase boundary (clean dataset built, primary result validated) write one small file of headline numbers: row counts, key totals, the primary coefficient and its N. A rerun is compared to it, so a refactor or a data refresh that moves a number shows up at once. One golden per phase, committed with the phase. Never one per script, never an expectations file per fixture, never a hash pin per intermediate.
+At each phase boundary (clean dataset built, primary result in hand) write the headline numbers the phase already computed to `docs/analysis/golden/<phase-id>.yaml`: row counts, key totals, the primary coefficient and its N. Each carries its value, the unit counted, the population, the as-of (a date or the build file) and the script. Recording runs nothing and is not a verification. A rerun is compared to the golden only when the user asks.
+
+A number restated later is quoted from its entry, not from memory. A recount that differs is never reported as a replacement: say whether the unit, the population or the as-of differs, or the data changed, and show both values. One golden per phase, committed with the phase. Never one per script, never an expectations file per fixture, never a hash pin per intermediate.
 
 The golden and a structural model's Monte-Carlo recovery harness are the only committed check artifacts.

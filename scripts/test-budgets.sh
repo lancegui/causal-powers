@@ -37,14 +37,15 @@ sa="$(echo '{}' | bash "$ROOT/hooks/subagent-context" | text_of_context)"
 check "subagent-context" "$(printf '%s' "$sa" | wc -w | tr -d ' ')" 550
 check "subagent-context" "$(printf '%s' "$sa" | chars_of)" 9000 chars
 
-# prompt nudges, a prompt that trips all four at once (their longest possible output)
-all="verify these numbers; this number looks wrong; look up the enforcement date; referee this analysis"
+# prompt nudges, a prompt that trips all five at once (their longest possible output)
+all="verify these numbers; this number looks wrong; look up the enforcement date; referee this analysis; diagnose this session"
 pr="$(printf '{"session_id":"budget-%s","prompt":"%s"}' "$$" "$all" | TMPDIR="$TMP" CLAUDE_PLUGIN_ROOT=x bash "$ROOT/hooks/prompt-nudges" | text_of_context)"
-check "prompt-nudges, all four ($(printf '%s' "$pr" | grep -c '^Causal Powers:') nudges)" "$(printf '%s' "$pr" | chars_of)" 9000 chars
+check "prompt-nudges, all five ($(printf '%s' "$pr" | grep -c '^Causal Powers:') nudges)" "$(printf '%s' "$pr" | chars_of)" 9000 chars
 
 # every text added in step 4, one source file each: word cap, then character cap
-for f in referee-request:120 referee-stop:120 referee-rows:60 acquisition-card:150 commit-card:150 \
-         author-standards:70 inline-code:100 nudge-check:80 nudge-wrong-number:80 nudge-looked-up-fact:80 nudge-referee:80; do
+for f in referee-request:120 referee-stop:120 referee-again:120 referee-rows:60 acquisition-card:150 commit-card:150 \
+         author-standards:70 inline-code:100 nudge-check:80 nudge-wrong-number:80 nudge-looked-up-fact:80 nudge-referee:80 nudge-diagnose:80 \
+         codex-review:60 codex-referee-request:40 codex-referee-stop:40 codex-referee-wait:20 codex-search:20; do
   name="${f%%:*}"; cap="${f##*:}"
   check "text/${name}.md" "$(wc -w < "$ROOT/hooks/text/${name}.md" | tr -d ' ')" "$cap"
   check "text/${name}.md" "$(chars_of < "$ROOT/hooks/text/${name}.md")" 9000 chars
@@ -88,14 +89,26 @@ t="$(printf '{"session_id":"%s","tool_name":"Write","tool_input":{"file_path":"%
 check "script-voice long-session reminder" "$(printf '%s' "$t" | wc -w | tr -d ' ')" 200
 check "script-voice long-session reminder" "$(printf '%s' "$t" | chars_of)" 9000 chars
 
-# stop-gate choices block
-mkdir -p "$TMP/p"
+# stop-gate choices block (hooks/script-voice marks the turn as having written analysis code)
+mkdir -p "$TMP/p"; : > "$TMP/cp-turn-code-budget-$$"
 { printf '{"type":"user","message":{"role":"user","content":"go"}}\n'
   printf '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Write","input":{"file_path":"%s/p/a.R","content":"x"}}]}}\n' "$TMP"; } > "$TMP/t.jsonl"
 t="$(printf '{"session_id":"budget-%s","transcript_path":"%s/t.jsonl","cwd":"%s/p","last_assistant_message":"Done."}' "$$" "$TMP" "$TMP" \
   | TMPDIR="$TMP" env -u LANG -u LC_ALL bash "$ROOT/hooks/stop-gate" | text_of_context)"
 check "stop-gate choices reason" "$(printf '%s' "$t" | wc -w | tr -d ' ')" 150
 check "stop-gate choices reason" "$(printf '%s' "$t" | chars_of)" 9000 chars
+
+# the Codex Stop reason as injected by hooks/codex.py: referee hold with five long files plus the
+# Choices gate, the longest reason it gives
+cx="$TMP/causal-powers-codex-$(id -u)"; mkdir -m 700 "$cx"
+h="$(printf '%s' budget-codex | python3 -c 'import hashlib,sys; print(hashlib.sha256(sys.stdin.read().encode()).hexdigest())')"
+long="$TMP/projects/a-long-project-name/code/02_build_estimation_dataset"
+for i in 1 2 3 4 5; do printf '%s_%s.R\n' "$long" "$i" >> "$cx/cp-ref-requested-$h"; done
+: > "$cx/cp-turn-code-$h"
+t="$(printf '{"hook_event_name":"Stop","session_id":"budget-codex","cwd":"%s","last_assistant_message":"Done."}' "$TMP" \
+  | TMPDIR="$TMP" python3 "$ROOT/hooks/codex.py" | text_of_context)"
+check "codex Stop reason as injected (5 files)" "$(printf '%s' "$t" | wc -w | tr -d ' ')" 320
+check "codex Stop reason as injected (5 files)" "$(printf '%s' "$t" | chars_of)" 9000 chars
 
 echo "----"
 [ "$fails" -eq 0 ] && echo "ALL WITHIN BUDGET" || echo "$fails OVER BUDGET"

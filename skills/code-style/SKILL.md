@@ -28,10 +28,10 @@ disable-model-invocation: true
 
 - The library block adds `data.table` (for `fread` of big delimited text, `sep = "*"` on the raw claims), `purrr` and `broom` when looping fits, `slider` or `zoo` for rolling windows.
 - Big inputs stay lazy: `open_dataset("data/raw/pharmacy_claims") %>% filter() %>% select() %>% collect()`, with `collect()` as late as possible, and an explicit `schema =` on a multi-file dataset (`skills/data-contracts/references/large-data-lazy-engines.md`).
-- Idioms: `ids <- df %>% distinct(internal_member_id) %>% pull()`; join a trimmed lookup, `left_join(pharm_link %>% select(pharmacy_id, BUYER_DEA_NO), by = "BUYER_DEA_NO")`; `case_when` for three or more branches; a calendar via `tidyr::complete(date = seq(min(date), max(date), by = "day"), fill = list(x = 0))`; windows via `slide_index_dbl(.x, .i = date, .f = sum, .before = days(30), .after = -1)`.
-- `distinct(key, .keep_all = TRUE)` keeps the first record and `ifelse(is.na(x), 0, x)` turns a missing row into a zero. Both are construction choices: comment them and list them in the Choices I made table.
+- Idioms: `ids <- df %>% distinct(internal_member_id) %>% pull()`; join a trimmed lookup, `left_join(pharm_link %>% select(pharmacy_id, BUYER_DEA_NO), by = "BUYER_DEA_NO")`; `case_when` for three or more branches; a calendar via `tidyr::complete(date = seq(min(date), max(date), by = "day"))`; windows via `slide_index_dbl(.x, .i = date, .f = sum, .before = days(30), .after = -1)`.
+- `distinct(key, .keep_all = TRUE)` keeps the first record; `ifelse(is.na(x), 0, x)` and `complete(..., fill = list(x = 0))` turn a missing row into a zero. All three are construction choices: comment them and list them in the Choices I made table.
 - Summary statistics: `stargazer(type = "text", summary.stat = c("mean", "sd", "min", "p25", "median", "p75", "max"))`; tables via `etable(..., tex = TRUE)`.
-- Per-unit fits are a `map_dfr` with a size guard and a `tryCatch`:
+- Per-unit fits are a `map_dfr` with a size guard and a `tryCatch`, then a printed count of the units that returned `NULL`, so the dropped units stay visible:
 
 ```r
 coef_by_pharmacy <- map_dfr(pharmacy_ids, function(pid) {
@@ -42,6 +42,7 @@ coef_by_pharmacy <- map_dfr(pharmacy_ids, function(pid) {
   if (is.null(model)) return(NULL)
   tidy(model) %>% mutate(pharmacy_id = pid)
 })
+length(pharmacy_ids) - n_distinct(coef_by_pharmacy$pharmacy_id)   # units too small or failed
 ```
 
 ## Julia
@@ -55,7 +56,7 @@ coef_by_pharmacy <- map_dfr(pharmacy_ids, function(pid) {
 
 ## Python
 
-Python is for scraping and tooling. ALL_CAPS constants under the imports, helpers that return a plain dict or `None`, then the driver loop at module level. The loop skips keys already on disk and appends every k records, so a crash costs nothing:
+Python is for scraping, tooling and deep learning. ALL_CAPS constants under the imports, helpers that return a plain dict or `None`, then the driver loop at module level. The loop skips keys already on disk and appends every k records, so a crash costs nothing:
 
 ```python
 done = set(pd.read_csv(OUTPUT_CSV, dtype={"NDC_NO": str})["NDC_NO"]) if os.path.exists(OUTPUT_CSV) else set()
@@ -74,7 +75,7 @@ for i, (_, row) in enumerate(to_process.iterrows()):
 
 ## Parallel work
 
-Independent units (patients, pharmacies, bootstrap reps, Monte-Carlo draws) run across cores inside the one script. The shape: set up the pool, one body per unit returning its own slice, combine, save at once, reload in the next chunk. Time one unit first and note its peak memory; per-worker memory times workers stays under the machine's memory. The pool is cores minus one, read from the machine, never typed. The seed is the first line of a body that draws, keyed to the unit's id, so draw k is the same on any pool size.
+Independent units (patients, pharmacies, bootstrap reps, Monte-Carlo draws) run across cores inside the one script. The shape: set up the pool, one body per unit returning its own slice, combine, save at once, reload in the next chunk. Time one unit first and note its peak memory; per-worker memory times workers stays under the machine's memory. The pool is cores minus one, read from the machine (or the job's allocation), never typed. The seed is the first line of a body that draws, keyed to the unit's id, so draw k is the same on any pool size.
 
 R uses `foreach` with `%dopar%`:
 
@@ -97,7 +98,7 @@ results <- readRDS("data/intermediate/availability_analysis.RDS")
 
 Variants: `foreach(i = 1:nrow(df))` when the body indexes rows; split `df` into `num_cores` chunks and run a `rowwise()` pipe per chunk; a bootstrap returns one number per rep with `.combine = "c"`. Helpers the body calls go in `.export`. For a long run, checkpoint per id: write completed ids with a temp file then `file.rename`, and on resume compute only missing or failed ids.
 
-Julia, units sharing one in-memory `df`: threads and a `SharedVector`. Preallocate `SharedVector{Float64}(length(ids) * S)`, one `compute_one_patient!` per unit writing its own slice, `Threads.@threads for idx in eachindex(ids)` with a `try ... catch` that logs the failing unit, `@inbounds @simd` on the innermost loop, then `@save`. Start Julia with `-t auto` or the loop runs on one core. A counterfactual scenario is a keyword argument to that one function, not a second copy.
+Julia, units sharing one in-memory `df`: threads and a `SharedVector`. Preallocate `SharedVector{Float64}(length(ids) * S)`, one `compute_one_patient!` per unit writing its own slice, `Threads.@threads for idx in eachindex(ids)` with a `try ... catch` that records the failing unit (count them after the loop), `@inbounds @simd` on the innermost loop, then `@save`. Start Julia with `-t auto` or the loop runs on one core. A counterfactual scenario is a keyword argument to that one function, not a second copy.
 
 Julia, reps that build their own data (Monte-Carlo recovery): processes, `@everywhere` and `pmap`.
 

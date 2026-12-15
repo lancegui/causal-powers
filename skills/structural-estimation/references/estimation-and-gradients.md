@@ -43,7 +43,7 @@ H = ForwardDiff.hessian(objective, θ̂)
 λ[1], V[:, 1]
 ```
 
-A flat profile is an unidentified parameter; a near-zero λ[1] is a ridge along V[:, 1]. Freeze a (θ★, seed) to θ̂ baseline in the phase golden and rerun it whenever the estimation code changes.
+A flat profile is an unidentified parameter; a near-zero λ[1] is a ridge along V[:, 1]. Freeze a (θ★, seed) to θ̂ pair in the phase golden. When the estimation code changes, rerun that recovery before estimating on real data again: recovery is part of the estimator, not a verification of a reported number.
 
 ## Inference notes the author keeps
 

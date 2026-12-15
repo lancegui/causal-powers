@@ -8,7 +8,9 @@ disable-model-invocation: true
 
 File: $ARGUMENTS
 
-Read `${CLAUDE_PLUGIN_ROOT}/skills/code-style/SKILL.md` and the one-paragraph voice for the file's language in `${CLAUDE_PLUGIN_ROOT}/hooks/text/` (`voice-r.md`, `voice-julia.md` or `voice-python.md`). Then rewrite the file in that voice.
+In Codex, use the file named in the prompt.
+
+Read [code-style](../code-style/SKILL.md) and the voice text for the file's language in the Causal Powers package's `hooks/text/` (`voice-r.md`, `voice-julia.md` or `voice-python.md`). The package root is `${CLAUDE_PLUGIN_ROOT}` on Claude Code. On Codex, use the package root from session context or the installed card. If the skill is loaded directly from the package, that root is two directories above this skill directory. Then rewrite the file in that voice.
 
 - The rewrite changes form only. Every value the script computes, every file it writes and every row it keeps stays the same.
 - If the author wrote the file, its own style wins over the summary; change only what departs from his own habits elsewhere in the file.

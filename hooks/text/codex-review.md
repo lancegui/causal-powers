@@ -1,0 +1,1 @@
+Use the causal-powers-referee subagent if installed and permitted. Otherwise give a permitted read-only subagent the brief in {brief}. Wait for its report. If delegation is unavailable, follow that brief yourself and label it 'Inline review'. Do not claim independent review in that case.

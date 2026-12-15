@@ -81,9 +81,3 @@ code <- bundle$code$content      # rerun this on the build file to get the model
 
 Bundles saved by an earlier version of the helper also hold the `fixest` object
 under `model` and name the frame hash `estimation_data_sha256`; they stay valid.
-To shrink such an archive, drop the objects once:
-
-```r
-archive$results <- lapply(archive$results, function(b) { b$model <- NULL; b })
-saveRDS(archive, "docs/analysis/results-archive.rds")
-```

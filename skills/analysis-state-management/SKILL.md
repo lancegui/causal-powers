@@ -1,6 +1,6 @@
 ---
 name: analysis-state-management
-description: The docs/analysis/ records (index, phases, decisions, artifacts, handoffs), how to flush them before compaction and resume from them.
+description: The docs/analysis/ records (index, decisions, one phase file per task), how to flush them before compaction and resume from them.
 disable-model-invocation: true
 ---
 
@@ -8,26 +8,29 @@ disable-model-invocation: true
 
 The rules:
 
-- **One default read.** A session reads `docs/analysis/index.yaml` first, then only the records it lists, then continues from its `next_action`. Nothing else is read by default.
-- **Small records, updated where they change.** Each fact lives in one YAML file; the smallest record that changed is the one edited.
-- **Every decision carries its scope.** An entry in `decisions.yaml` says which outputs it was made for, or `global`; reusing it outside that scope is a new question for the user.
-- **Approval is never written into a phase file.** The model writes these files, so it could stamp its own approval. Approval is the user's words in the conversation.
-- **Flush before a compaction.** The state must let a clean session resume without the chat. If it cannot yet, write what is missing first.
+- **One default read.** A session reads `docs/analysis/index.yaml` first, then only the records it lists, then continues from its `next_action`.
+- **A ruling has one home: `decisions.yaml`.** Each entry says what was decided, the user's words, the date and its scope. Once the project has this folder, `docs/LESSONS.md` names the decision id at most. Your memory is not a project record: the referee cannot read it.
+- **Only the user settles a choice.** An entry settles it when it has `user_words`: the user's quote, or where they said it. An entry without `user_words` is an analyst's note, and the choice stays open.
+- **Every decision carries its scope.** Reusing it for an output its scope does not name is a new question for the user.
+- **Approval is an entry too.** When the user agrees to a roadmap, write an entry that `approves` the phase, with their words, before running anything. A phase file never records its own approval.
+- **Flush before a compaction.** If a clean session could not resume without the chat, write what is missing first.
 - **Missing or stale state is repaired before more analysis.**
 
 ## Layout
 
 ```text
 docs/analysis/
-  index.yaml              # the only default read
-  decisions.yaml          # decision ledger
-  artifact_registry.yaml  # output -> file and producing script
-  results.yaml            # regression pointers, only when the registry is used
-  phases/<id>.yaml        # one per phase: the plan and its outputs
-  runs/ handoffs/ evidence/ scratch/   # optional, referenced by path
+  index.yaml          # read first: the active phase and the next action
+  brief.md            # the study brief: question, design, methods preview
+  decisions.yaml      # the decision ledger: every ruling and approval, with its scope
+  phases/<id>.yaml    # one per task: its roadmap and each output's choices
+  golden/<id>.yaml    # the phase's headline numbers, written when it closes
+  results.yaml        # only if the project opted into the regression registry
 ```
 
-Logs, diffs and long prose go in files the YAML points to.
+A **project record** is one of these files or `docs/LESSONS.md`. It settles a choice only through an entry with `user_words` whose scope covers the output, or, with no `docs/analysis/`, a ruling in `docs/LESSONS.md` labelled as the user's.
+
+The resume hook, `/causal-powers:roadmap` and the referee read the index and the decisions; the hook also reads the active phase's `status`. Logs and long prose go in files the YAML points to. Older `artifact_registry.yaml`, `handoffs/`, `runs/`, `evidence/`, `scratch/` and phase `topology` are left in place; nothing reads them.
 
 ## index.yaml
 
@@ -38,117 +41,95 @@ next_action: estimate the stacked design on the validated panel
 blockers: []
 read_for_current_task:
   - phases/phase-2-primary-spec.yaml
-latest_handoffs:
-  build-panel: handoffs/build-panel_2026-07-08.yaml
+  - decisions.yaml
 ```
 
-Under about 40 lines. `next_action` is one or two lines written as an instruction a fresh session can follow; history goes in a dated file, never appended to it. Phase status lives only in the phase file. There is no separate `current.yaml`.
+Under about 40 lines. `next_action` is an instruction a fresh session can follow, never a history. Phase status lives only in the phase file.
 
 ## decisions.yaml
 
 ```yaml
 decisions:
-  - id: drop-reversal-rows
-    date: 2026-06-10
-    decision: drop 412 rows with negative quantity
-    why: source owner confirmed they are reversals already netted in quantity_net
-    scope: global
-    sample_delta: 50118 -> 49706
   - id: excl-pos-switch
     date: 2026-06-12
-    decision: flag stores whose till system changed in 2019
+    user_words: chat 2026-06-12, "flag them, but only for the basket trend"
+    decision: flag stores whose till system changed in 2019 (excl_pos_switch)
     why: the switch doubles recorded basket counts
     scope: [basket-trend]
-    depends_on: [orders-customers-join]
-    basis: [evidence/pos-switch-counts.yaml]
-    supersedes: []
+    sample_delta: 412 of 50118 store-days flagged
+  - id: deflate-cpi
+    date: 2026-06-13
+    decision: deflate revenue to 2019 dollars with CPI-U
+    why: the trend needs a real series; not yet shown to the user
+    scope: [revenue-trend]
+  - id: approve-phase-2
+    date: 2026-07-10
+    user_words: "Yes, go with that plan. Run the three checks in parallel."
+    approves: phase-2-primary-spec
+    decision: steps and outputs as shown; the shortlist runs as parallel subagents
+    scope: [phase-2-primary-spec]
 ```
 
-`why` is written when the choice is made, not at the end. `global` is for study-level choices (unit, sample frame, outcome definition) and for rows wrong for every use (an exact duplicate, a reversal, a test account). A rule proposed but not yet agreed is recorded as a blocker or an `open` choice, not as a decision.
+`why` is written when the choice is made, not at the end. `scope` is `global` or the ids of the outputs it covers. `user_words` is a quote, or where the words are: a chat date, a saved email. Optional: `sample_delta` for rows dropped or flagged, `depends_on`, `supersedes`.
 
-**Flag, do not drop.** The built panel is the universe every output starts from. A row removed from it leaves every output, including ones its reason never touched. Every exclusion that is not `global` becomes a flag column named for its reason (`excl_pos_switch`) and each output filters on the flags its own decisions list. Write one shared panel, not a filtered copy per output.
+An entry without `user_words` records what the code does now; it is asked before it moves a headline. When the user rules, add an entry with their words that `supersedes` it. In `docs/LESSONS.md` the first entry reads `(user rule, 2026-06-12, basket-trend)`, and `global` reads "every output". An entry written before this field counts as the user's only if its text says the user decided it, and when.
 
-**Changing a decision.** List its dependents first: outputs whose `applies` names it and decisions whose `depends_on` names it. Show the user how each would move, get the call, then add a superseding entry.
+**An approval** names its phase in `approves` and covers the steps and outputs as shown, never a choice left `open`. Changing them needs a new approval. An `approved_by_user:` line or `status: approved` in a phase file is not one. If nothing approves the active phase, ask once whether the roadmap stands and record the answer.
+
+`global` covers study-level choices (unit, sample frame, outcome definition) and the user's ruling on rows wrong for every use (an exact duplicate, a reversal, a test account). Dropped rows of any number are asked first, once per source.
+
+**Flag, do not drop.** The built panel is the universe every output starts from. An exclusion that is not `global` becomes a flag column named for its reason (`excl_pos_switch`); each output filters on the flags its own decisions list. Write one shared panel, never a filtered copy per output.
+
+**Changing a decision.** List its dependents first: outputs whose `applies` names it and entries whose `depends_on` names it. Show the user how each would move, get the call, then add an entry that `supersedes` it. Its id is one no entry has used, and the entry it replaces gains `superseded_by` with that id, so a note citing the old decision leads to the current one.
 
 ## phases/<id>.yaml
+
+One per task: the agreed roadmap and the choices behind each output.
 
 ```yaml
 id: phase-2-primary-spec      # matches the filename
 updated: 2026-07-10
-status: planned               # planned | in_progress | done | superseded
-goal: estimate the primary specification
-scope: [construct outcome panel, estimate primary spec]
+status: in_progress           # planned | in_progress | done | superseded
+goal: effect of the mandate on overdose deaths per 100,000, county-year
+steps: [build the county-year panel, raw trends by cohort, stacked design, BJS imputation]
 out_of_scope: [robustness beyond the approved shortlist]
-acceptance_checks: [totals reconciled to source, primary estimate reproduced clean]
-plausibility_threats:
-  - threat: denominators mix county populations across census vintages
-    check: compare rates under fixed-vintage denominators
-topology:
-  nodes:
-    - id: build-panel
-      kind: spine
-    - id: main-estimate
-      kind: leaf
-      depends_on: [build-panel]
-      applies: [panel-unit]
-      choices: {unit: county-year, sample: open, missing_rows: not observed, weights: population, window: 2010-2019}
-outputs: []
+outputs:
+  - id: fig1-raw-trends
+    applies: [panel-unit]
+    choices: {unit: county-year (panel-unit), missing_rows: open, window: open}
+  - id: tab2-main-estimate
+    applies: [panel-unit]
+    choices: {comparison: open, event_date: open, weights: open, cluster: state (standard)}
 ```
 
-`plausibility_threats` and `topology.nodes` are never empty; a single spine node is a valid topology. Each leaf that produces a number, table or figure lists the decisions it `applies` and its `choices`, each filled or `open`. Shown for approval, the leaves form one grid with choices down the side and outputs across. Approving the phase does not approve an `open` cell. Each independent piece of work is its own leaf.
-
-A change to scope, topology or acceptance checks after approval is a new draft for approval. Progress goes to `index.yaml`, `runs/`, `handoffs/`, the registry or the ledger, never into the approved phase contract.
-
-`status` takes only the four values above. A phase file holding `approved` anywhere is an error to fix.
+A cell holds a value with the id of the entry that settled it, a value marked `standard` for the author's standing answer, or `open`. Shown for approval, the outputs form one grid: choices down the side, outputs across. Progress goes to `status`, `index.yaml` and `decisions.yaml`; the steps and outputs change only with a new approval.
 
 ## Building a dataset: phase 1
 
-The data phase keeps a checklist in its phase file, worked in order:
+Its `steps` follow the build order in `skills/data-contracts/SKILL.md`. Write each step's choices to `decisions.yaml` every couple of actions: a session compacts at a random moment, and reasons go first. A single already-clean file needs no phase.
 
-1. Sources and provenance: each source, its grain, and anything done to it upstream.
-2. Each join: keys, which side is unique, rows before and after, who did not match.
-3. Dedup: the key that defines a duplicate, which record wins, how many rows went.
-4. Missingness: the NA map per source at load, and the rule for each column, with its effect on the sample.
-5. Recodes: every collapse, bucket, unit conversion and derived variable, with its rule.
-6. Reconciliation: the built panel's key totals against the raw sources.
-
-The ledger is written after every couple of actions, not at the end. A long cleaning session compacts at a random moment, and the reasons are the first thing lost. A single already-clean file needs no phase; say so in one line and load it.
-
-## artifact_registry.yaml
+## golden/<id>.yaml
 
 ```yaml
-artifacts:
-  production_score:
-    path: Detection/results/score_2007_2010.parquet
-    produced_by: Detection/scripts/18d_deploy_production_score.R
-    last_verified: 2026-07-08
+phase: phase-1-build-panel
+numbers:
+  - value: 31420
+    unit: county-years
+    population: every county, 2010-2019, no exclusions
+    as_of: data/intermediate/panel.parquet, built 2026-07-08
+    script: code/02_build_panel.R
 ```
 
-For outputs that are not registered regressions.
+When to write it, and what to do when a later count differs: `skills/data-contracts/SKILL.md`.
 
-## Regression registry
+## Optional: the regression registry
 
-The registry is opt-in. When a project uses it, R regressions are fit and recorded in one call through `scripts/save-regression-result.R`; the fields and rules are in [references/result-registry.md](references/result-registry.md). Registered results are not copied into the artifact registry or run records.
-
-## Handoffs
-
-```yaml
-date: 2026-07-08
-phase: phase-1b
-status: complete
-files_touched: [Detection/scripts/02_build_panel.R]
-commands_run: [Rscript Detection/scripts/02_build_panel.R]
-large_outputs: [logs/phase-1b.log]
-open_choices: []
-next_prompt: continue from docs/analysis/index.yaml and verify the production run
-```
-
-A delegated worker past half its context writes a handoff and stops rather than starting a new phase.
+Only when the user or the project asks for one. `scripts/save-regression-result.R` fits an R `fixest` regression and records it in `results.yaml` in one call. Fields and recovery: [references/result-registry.md](references/result-registry.md).
 
 ## Before a compaction
 
-Write to disk: the decisions made since the last write with their reasons, the gotcha just hit, the next step as an instruction in `next_action`, and any open choice in `blockers`. Suggest `/compact` only at a phase boundary, never mid-step. The test: could a clean session continue from `index.yaml` and the files it names alone?
+Write to disk: the decisions and approvals since the last write with the user's words, the gotcha just hit, the next step as an instruction in `next_action`, and any open choice in `blockers`. Suggest `/compact` only at a phase boundary, never mid-step.
 
 ## Resuming
 
-Read `index.yaml`, then the files in `read_for_current_task`, then do `next_action`. A legacy root `analysis-plan.md` or a `current.yaml` is converted by extracting the goal, active phase, next action, decisions and blockers into the records above, then moved to `scratch/`.
+Read `index.yaml`, then the files in `read_for_current_task`, then do `next_action`. A project with only a root `analysis-plan.md` or `docs/analysis/current.yaml` predates this layout: copy its goal, active phase, next action, decisions and blockers into these records, and leave the old file in place.

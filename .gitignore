@@ -1,7 +1,7 @@
 .DS_Store
 evals/behavioral/runs/
 
-# runtime stop-gate ledger (not plugin source)
+# local runtime state
 .causal-powers/
 
 # how the plugin was built (plans, specs, dated notes) stays local, not published;
@@ -11,10 +11,4 @@ docs/*
 !docs/flow.svg
 !docs/platforms/
 
-# skill-creator eval workspaces (dev scratch: eval runs, synthetic data, viewer/loop logs)
-skills/*-workspace/
 __pycache__/
-.pi/context/
-
-# field-eval raw run transcripts (large; regenerate with scripts/run-field-eval.py)
-evals/field/runs/

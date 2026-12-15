@@ -23,11 +23,12 @@ block ends with the absolute path of the installed skills directory.
   so a reference may be offered from its description. Read one by path when the
   card's index points to it. A reference still in context is not loaded again:
   the `skill` tool re-injects the full body on every call.
-- **The six commands.** `roadmap`, `referee`, `choices`, `check`, `voice`,
-  `tidy`, invoked through the `skill` tool. A command body says `$ARGUMENTS`
+- **The seven commands.** `roadmap`, `referee`, `choices`, `check`, `voice`,
+  `tidy`, `consolidate`, invoked through the `skill` tool. A command body says `$ARGUMENTS`
   where Claude Code substitutes what was typed; here the text given with the
   request is the task. Where a body says `${CLAUDE_PLUGIN_ROOT}/skills`, use the
-  installed skills directory.
+  installed skills directory. An eighth, `diagnose`, reads Claude Code
+  transcripts only and stops elsewhere.
 
 ## What does not carry over
 
@@ -65,17 +66,16 @@ Durable state stays with the primary agent, under `docs/analysis/`.
 
 [causal-conductor](https://github.com/lancegui/causal-conductor) is a separate OpenCode plugin by
 the same author. If it is installed, its lanes line up with the phase file's
-`topology` (`skills/analysis-state-management/SKILL.md`) as follows:
+`steps` and `outputs` (`skills/analysis-state-management/SKILL.md`) as follows:
 
 | In the phase file | causal-conductor lane | What it does |
 |---|---|---|
-| discovery before a plan is drafted | `explorer` | Reads code and state; never a topology node |
-| a `topology.nodes` leaf | `fixer` | Runs exactly one pre-specified node and returns a structured result |
-| a `topology.nodes` spine step | `fixer`, in dependency order | The build, clean and estimate steps that must run in sequence, one node per call |
+| discovery before a plan is drafted | `explorer` | Reads code and state; never a step |
+| an independent piece among the `outputs` | `fixer` | Runs exactly one pre-specified piece and returns a structured result |
+| an entry of `steps` | `fixer`, in order | The build, clean and estimate steps that must run in sequence, one step per call |
 | a review pass | `oracle` | Reads a fixer's output against the source: the referee read, or `result-verification` on request |
 
-An approved phase file with a non-empty `topology.nodes` already answers
-whether independent pieces run inline or fan out: one leaf per piece. It is not
-asked again. causal-conductor also keeps the first load of each skill and stubs
+A `decisions.yaml` approval entry that says how the shortlist runs already answers
+whether independent pieces run inline or fan out. It is not asked again. causal-conductor also keeps the first load of each skill and stubs
 later duplicates, and it blocks mutating tools until the current phase file is
 approved. Neither is present without it.

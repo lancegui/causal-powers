@@ -57,17 +57,19 @@ d = ds.dataset(files, schema=SCH, format="parquet")
 Arrow's CPU and I/O pools default to the detected core count. On a shared node
 that oversubscribes the machine, and every thread also holds its own buffers, so
 peak memory scales with it. Set both pools once, at the top of the script, to a
-number chosen for this machine (e.g. 16 on a shared many-core node) — and the
+number read from the job's allocation or the machine, never typed — and the
 same for any other threaded library in the script.
 
 ```r
-set_cpu_count(16L); set_io_thread_count(16L)              # shared node; defaults take every core
-data.table::setDTthreads(16L)
+n_threads <- as.integer(Sys.getenv("SLURM_CPUS_PER_TASK", parallel::detectCores() - 1))
+set_cpu_count(n_threads); set_io_thread_count(n_threads)   # defaults take every core
+data.table::setDTthreads(n_threads)
 ```
 
 ```python
-pa.set_cpu_count(16); pa.set_io_thread_count(16)
-# polars: os.environ["POLARS_MAX_THREADS"] = "16" BEFORE `import polars`
+N_THREADS = int(os.environ.get("SLURM_CPUS_PER_TASK", os.cpu_count() - 1))
+pa.set_cpu_count(N_THREADS); pa.set_io_thread_count(N_THREADS)
+# polars: os.environ["POLARS_MAX_THREADS"] = str(N_THREADS) BEFORE `import polars`
 ```
 
 ## 3. Push row-level work into the engine; materialize only after aggregating
@@ -166,9 +168,9 @@ boundaries, with counts taken in the engine so they cost one scan, not a collect
   against it with a relative tolerance.
 - **Every aggregated table is unique on its key.** Assert it right after the
   collect.
-- **Left joins to unique lookups leave the row count unchanged.** Inner joins
-  that are *meant* to drop rows (unmapped IDs) report how many they dropped —
-  that number is a sample decision, logged in `decisions.yaml`.
+- **Left joins to unique lookups leave the row count unchanged.** An inner join
+  that drops rows (unmapped IDs) reports how many it dropped; the drop is asked
+  once per source, then logged in `decisions.yaml`.
 
 ```r
 n_in   <- ds %>% filter(...) %>% count() %>% collect() %>% pull(n)

@@ -48,7 +48,7 @@ Proportion is what matters. 16.5pt that looks right on 8.33 inches looks oversiz
 | Python | `fig = plt.figure(figsize=(25/3, 5))`, then `fig.savefig("results/figures/fig_<name>.pdf", dpi=300)` |
 | Julia | match the project's `Figure(size=...)` or `plot(..., size=...)` and backend; check the PDF's physical size |
 
-Deliverables go in the project's figure folder (`results/figures/` when there is none), named for what they show: `fig_eventstudy_mortality.pdf`. Scratch plots go in `results/diagnostics/`. Never the repo root or `sandbox/`.
+Deliverables go in the project's figure folder (`results/figures/` when there is none), named for what they show: `fig_eventstudy_mortality.pdf`. Diagnostic plots go in `results/diagnostics/` as PDF; a raster preview (PNG) goes in a temp directory. Never the repo root or `sandbox/`.
 
 ## Metadata stays out of the file
 

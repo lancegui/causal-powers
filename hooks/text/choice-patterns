@@ -5,6 +5,9 @@
 # anti_join( is left out on purpose: the voice uses it as the check for who did not match.
 # unique( after "(" or "." is a count or a listing (length(unique(x)), s.unique()), not a dedup.
 # A comparison inside [ ] counts only before the first comma: dt[, flag := x > 0] builds a column.
+# Lines are matched after normalizing (whitespace squeezed to one space), and the patterns are
+# written in the dialect of hooks/text/code-patterns, so Python re (the diagnose script) reads
+# them as grep -E does: a space is a space, no [[:classes:]].
 
 # family: sample (who is in the data)
 (^|[^A-Za-z0-9_])filter\(
@@ -20,7 +23,7 @@
 (^|[^A-Za-z0-9_])(slice(_head|_tail|_min|_max|_sample)?|top_n|sample_n|sample_frac)\(
 \.query\(
 [A-Za-z0-9_.)]\[[^],]*([=!]=|[<>]|%in%|!is\.na\(|complete\.cases\()
-[A-Za-z0-9_.)]\[[^]]*\[[^]]*\][[:space:]]*([=!]=|[<>])
+[A-Za-z0-9_.)]\[[^]]*\[[^]]*\] *([=!]=|[<>])
 [A-Za-z0-9_.)]\[.*\.(isin|notna|notnull|between)\(
 
 # family: construction (how a measure is built: joins, collapses, missing to zero, logs)
@@ -30,13 +33,13 @@
 (^|[^A-Za-z0-9_])combine\(
 (^|[^A-Za-z0-9_])complete\(
 (^|[^A-Za-z0-9_])(replace_na|fillna)\(
-(^|[^A-Za-z0-9_])is\.na\([^)]*\)[[:space:]]*,[[:space:]]*0
-\[is\.na\([^]]*\)\][[:space:]]*(<-|=)[[:space:]]*0
-(^|[^A-Za-z0-9_])coalesce\.?\(.*,[[:space:]]*0L?[[:space:]]*\)
+(^|[^A-Za-z0-9_])is\.na\([^)]*\) *, *0
+\[is\.na\([^]]*\)\] *(<-|=) *0
+(^|[^A-Za-z0-9_])coalesce\.?\(.*, *0L? *\)
 (^|[^A-Za-z0-9_])log(1p)?\.?\(
 (^|[^A-Za-z0-9_])(aggregate|collap)\(
-\.\(.*\)[[:space:]]*,[[:space:]]*(key)?by[[:space:]]*=
-(^|[^A-Za-z0-9_])(WHERE|GROUP BY|JOIN)[[:space:]]
+\.\(.*\) *, *(key)?by *=
+(^|[^A-Za-z0-9_])(WHERE|GROUP BY|JOIN)[ ]
 (^|[^A-Za-z0-9_])winsori[sz]e
 
 # family: estimation (the model, its weights and its standard errors)
@@ -47,5 +50,5 @@
 (^|[^A-Za-z0-9_])(xgboost|ranger|glmnet|cv\.glmnet|sklearn)([^A-Za-z0-9_]|$)
 (^|[^A-Za-z0-9_])(felm|lm_robust|plm|reg|did2s|did_imputation|synthdid_estimate|coxph|g?lmer)\(
 (^|[^A-Za-z0-9_])(OLS|WLS|GLM|Logit|Probit|PanelOLS|IV2SLS)\(
-(^|[^A-Za-z0-9_])(cluster|vcov)[[:space:]]*=
-(^|[^A-Za-z0-9_])weights[[:space:]]*=
+(^|[^A-Za-z0-9_])(cluster|vcov) *=
+(^|[^A-Za-z0-9_])weights *=

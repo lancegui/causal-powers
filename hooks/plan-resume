@@ -1,17 +1,11 @@
 #!/usr/bin/env bash
 # SessionStart + PreCompact hook for causal-powers resumability.
 #
-# Durable state lives in docs/analysis/index.yaml (schema v2 — index.yaml
-# carries updated/active_phase/next_action/blockers directly; there is no
-# separate current.yaml) plus the small YAML records it names. The hook
-# injects only a compact snapshot so fresh/compacted sessions resume instead
-# of restarting.
-#
-# docs/analysis/index.yaml is keyed FIRST and always wins if present. A
-# legacy root analysis-plan.md (v1) or a leftover docs/analysis/current.yaml
-# (v1 folder layout) is supported ONLY as a migration signal — this hook
-# never resumes a session from either; it only nudges the model to migrate
-# them into docs/analysis/ v2 via analysis-state-management.
+# Durable state lives in docs/analysis/index.yaml plus the small YAML records it
+# names (skills/analysis-state-management/SKILL.md). The hook injects only a
+# compact snapshot so fresh/compacted sessions resume instead of restarting.
+# It reads three things: index.yaml, the active phase file's status, and
+# decisions.yaml. Silent when no project directory has docs/analysis/index.yaml.
 
 set -uo pipefail
 
@@ -25,34 +19,20 @@ event="$(printf '%s' "$payload" \
 event="${event:-SessionStart}"
 
 state_index=""
-legacy_signal=""
 for dir in "${PWD:-.}" "${CLAUDE_PROJECT_DIR:-}"; do
   [ -n "$dir" ] || continue
   if [ -f "${dir}/docs/analysis/index.yaml" ]; then
     state_index="${dir}/docs/analysis/index.yaml"
     break
   fi
-  if [ -z "$legacy_signal" ] && [ -f "${dir}/analysis-plan.md" ]; then
-    legacy_signal="${dir}/analysis-plan.md"
-  fi
-  if [ -z "$legacy_signal" ] && [ -f "${dir}/docs/analysis-plan.md" ]; then
-    legacy_signal="${dir}/docs/analysis-plan.md"
-  fi
-  if [ -z "$legacy_signal" ] && [ -f "${dir}/docs/analysis/current.yaml" ]; then
-    legacy_signal="${dir}/docs/analysis/current.yaml"
-  fi
 done
-
-# docs/analysis/index.yaml always wins if present — never fall through to the
-# legacy-migration branch once v2 state exists, even if a v1 file also lingers
-# on disk (that lingering file is its own red flag, but not this hook's job).
-[ -n "$state_index" ] || [ -n "$legacy_signal" ] || exit 0
+[ -n "$state_index" ] || exit 0
 
 # PreCompact: Claude Code uses this hook's stdout as instructions for the
 # compaction summary (it goes to the summarizer, not the model). The
 # SessionStart "compact" entry re-injects the snapshot afterwards.
 if [ "$event" = "PreCompact" ]; then
-  printf 'In the summary, keep the plan pointer (%s), every choice the user settled with its value, and the open questions still waiting on the user. Keep the next step. Drop exploratory detail that the plan files already hold.\n' "${state_index:-$legacy_signal}"
+  printf 'In the summary, keep the plan pointer (%s), every choice the user settled with its value, and the open questions still waiting on the user. Keep the next step. Drop exploratory detail that the plan files already hold.\n' "$state_index"
   exit 0
 fi
 
@@ -81,18 +61,6 @@ emit() {
   exit 0
 }
 
-if [ -z "$state_index" ]; then
-  msg="<system-reminder>
-RESUMABILITY - a legacy (v1) plan file exists at ${legacy_signal} and no
-docs/analysis/index.yaml was found. This is a MIGRATE suggestion only — do
-not resume from the legacy file. Read only the section needed to recover
-current goal/phase/next-action, then invoke analysis-state-management and
-create docs/analysis/index.yaml (schema v2) so future sessions read the index
-instead of rereading the legacy file.
-</system-reminder>"
-  emit "$event" "$(escape_for_json "$msg")"
-fi
-
 base_dir="$(dirname "$state_index")"
 
 yaml_value() {
@@ -103,8 +71,7 @@ yaml_value() {
     | sed -E 's/^["'\'']|["'\'']$//g'
 }
 
-# Schema v2: index.yaml carries updated/active_phase/next_action directly —
-# no current.yaml indirection.
+# index.yaml carries updated/active_phase/next_action directly.
 updated="$(yaml_value "$state_index" updated)"
 active_phase="$(yaml_value "$state_index" active_phase)"
 next_action="$(yaml_value "$state_index" next_action)"
@@ -125,6 +92,27 @@ if [ -r "$decisions_file" ]; then
   latest_decision="$(grep -E '^[[:space:]]*(decision|id):[[:space:]]*' "$decisions_file" 2>/dev/null | tail -2 | tr '\n' '; ' | sed 's/[[:space:]]*$//')"
 fi
 
+# The approval of the active phase: the last decisions.yaml entry with
+# approves: <active phase> and non-empty user_words. user_words is the one
+# marker of a user's ruling; an entry without it is an analyst's note.
+approval=""
+if [ -r "$decisions_file" ] && [ "$active_phase" != "unknown" ]; then
+  approval="$(awk -v phase="$active_phase" '
+    function val(line) {
+      sub(/^[[:space:]]*(-[[:space:]]+)?[A-Za-z_]+:[[:space:]]*/, "", line)
+      gsub(/^["\047]|["\047][[:space:]]*$/, "", line)
+      return line
+    }
+    function check() { if (ap == phase && words != "") hit = id " (" dt ")" }
+    /^[[:space:]]*-[[:space:]]+[A-Za-z_]+:/ { check(); id = ""; dt = ""; ap = ""; words = "" }
+    /^[[:space:]]*(-[[:space:]]+)?id:/ { id = val($0) }
+    /^[[:space:]]*(-[[:space:]]+)?date:/ { dt = val($0) }
+    /^[[:space:]]*(-[[:space:]]+)?approves:/ { ap = val($0) }
+    /^[[:space:]]*(-[[:space:]]+)?user_words:/ { words = val($0) }
+    END { check(); if (hit != "") print hit }
+  ' "$decisions_file" 2>/dev/null)"
+fi
+
 read_list="$(awk '
   /^[[:space:]]*read_for_current_task:[[:space:]]*$/ { in_list=1; next }
   in_list && /^[[:space:]]*-[[:space:]]+/ { sub(/^[[:space:]]*-[[:space:]]+/, ""); print; next }
@@ -135,17 +123,34 @@ read_list="$(awk '
 decision_line=""
 [ -n "$latest_decision" ] && decision_line="
 - Latest decision hint: $(sanitize_excerpt "$latest_decision")"
+[ -n "$approval" ] && decision_line="${decision_line}
+- Roadmap approved: $(sanitize_excerpt "$approval") in decisions.yaml"
+
+# An id that names two decisions makes every citation of it ambiguous (seen in a real ledger:
+# three ids reused by sessions that each took "the next number"). Entries start "- id:" at the
+# indentation of the first one; a nested list with its own id keys sits deeper and is not counted.
+# Reported, never repaired: renumbering is the user's call.
+dup_line=""
+if [ -r "$decisions_file" ]; then
+  dup_ids="$(awk '/^[[:space:]]*-[[:space:]]+id:[[:space:]]*/ { i = index($0, "-"); if (!f) f = i; if (i == f) print }' "$decisions_file" 2>/dev/null \
+    | sed -E -e 's/^[[:space:]]*-[[:space:]]+id:[[:space:]]*//' -e 's/[[:space:]]+#.*$//' -e 's/[[:space:]]*$//' -e 's/^["'\'']//' -e 's/["'\'']$//' \
+    | sort | uniq -d | head -8 | paste -sd ',' - | sed 's/,/, /g')"
+  [ -n "$dup_ids" ] && dup_line="
+- Ledger fault: decisions.yaml uses an id for more than one decision: $(sanitize_excerpt "$dup_ids"). A citation of it is ambiguous. Tell the user once; renumbering is their call."
+fi
 
 msg="<system-reminder>
 RESUMABILITY - docs/analysis/index.yaml exists at ${state_index}. This is a
-resumed or freshly-started analysis session. Do not restart, re-frame, re-run
-completed phases, or re-derive locked decisions.
+resumed or freshly-started analysis session. Do not restart, re-frame or re-run
+completed phases. A choice is settled only by a decisions.yaml entry that
+carries the user's words (user_words), and only within its scope; anything else
+is still open.
 Snapshot:
 - Updated: $(sanitize_excerpt "$updated")
 - Active phase: $(sanitize_excerpt "$active_phase")
 - Status: $(sanitize_excerpt "$status")
 - Next action: $(sanitize_excerpt "$next_action")
-- Read next: $(sanitize_excerpt "$read_list")${decision_line}
+- Read next: $(sanitize_excerpt "$read_list")${decision_line}${dup_line}
 Open docs/analysis/index.yaml first, then only the records named for the current
 task. Keep YAML state current as you work.
 </system-reminder>"

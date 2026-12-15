@@ -1,15 +1,24 @@
 #!/usr/bin/env bash
-# Stop hook for the causal-powers plugin: the Choices gate.
+# Stop hook for the causal-powers plugin: two holds, each at most once per typed prompt.
 #
-# When a turn wrote or ran analysis code and the final reply has no
-# "Choices I made" table, block the stop once with a reason. Before that, the
-# referee hold: if hooks/script-voice asked for the referee this user turn and
-# the transcript shows no Agent call to it, block once to dispatch it and wait.
+# 1. Referee hold. hooks/script-voice writes cp-ref-requested-<sid> (the pending files) when code
+#    with new choice lines ran, in the main session or a subagent, and cp-ref-dispatched-<sid>
+#    when the main session calls the referee. Requested and not called: block once
+#    (cp-ref-blocked) to dispatch it and wait. Files whose new choice lines ran after that call
+#    are late (cp-ref-late-<sid>); late and no call since (cp-ref-late-dispatched): block once
+#    (cp-ref-blocked-late) for one more read.
+# 2. Choices gate. hooks/script-voice writes cp-turn-code-<sid> when the main session writes or
+#    runs analysis code (hooks/text/code-patterns says what counts; this hook does not judge code
+#    again). The final reply has no "Choices I made" table and does not stop to ask (its last
+#    non-space character is not a question mark): block once
+#    (cp-stop-choices-turn), with an OUT for a turn that produced no number, table, figure or
+#    dataset.
+# hooks/prompt-nudges clears these markers at each typed prompt, so a user turn spans its task
+# notifications and a reply is held at most three times per typed prompt: twice for the referee
+# (never called, late files) and once for the table. LOOP
+# SAFETY: never blocks when already continuing from a prior block (stop_hook_active true), and
+# every reason includes an OUT. Fails open: a hold whose marker cannot be written does not happen.
 # Result verification is never gated here: it runs only when the user asks.
-#
-# LOOP SAFETY: never blocks when already continuing from a prior block
-# (stop_hook_active true), blocks at most once per user prompt, and the
-# reason always includes an OUT.
 
 set -uo pipefail
 # Kill-switch: CAUSAL_POWERS_DISABLED_HOOKS is a comma-separated list of hook
@@ -27,29 +36,55 @@ field() { # field <name> — extract a string field from the payload, no jq
     | grep -oE "\"$1\"[[:space:]]*:[[:space:]]*\"[^\"]*\"" | head -1 \
     | sed -E 's/.*:[[:space:]]*"([^"]*)"$/\1/'
 }
-session_id="$(field session_id)"; session_id="${session_id:-unknown}"
+# every marker is per session: without an id there is nothing of this session's to read
+session_id="$(field session_id)"
+[ -n "$session_id" ] || exit 0
 transcript="$(field transcript_path)"
-proj="$(field cwd)"; proj="${proj:-${PWD:-.}}"
 
 # BACKGROUND REFEREE. While a referee runs in the background the session waits for it and the
 # harness wakes the model when it reports; the numbers are not final yet, so stay silent. The
-# documented background_tasks array is read without jq: split on "}" and look for a subagent
-# entry whose agent_type names the referee and whose status is not a finished one. No array
-# means nothing in flight.
+# documented background_tasks array is read without jq: awk walks it, tracking strings and
+# nesting, and prints each entry on one line with its nested objects and arrays dropped, so a
+# field order or a nested usage object cannot hide a status. An entry whose agent_type names the
+# referee and whose status is not a finished one is in flight. No array means nothing in flight.
 st="${TMPDIR:-/tmp}"
-if printf '%s' "$payload" | grep -q '"background_tasks"' \
-   && printf '%s' "${payload#*\"background_tasks\"}" | tr '}' '\n' \
-      | grep -E '"agent_type"[[:space:]]*:[[:space:]]*"[^"]*referee' \
-      | grep -E '"status"[[:space:]]*:' \
-      | grep -vEq '"status"[[:space:]]*:[[:space:]]*"(completed|complete|done|failed|error|killed|cancelled|canceled|stopped)"'; then
-  exit 0
-fi
+case "$payload" in *'"background_tasks"'*)
+  entries="$(printf '%s' "${payload#*\"background_tasks\"}" | awk '{ s = s $0 } END {
+    sub(/^[ \t]*:[ \t]*/, "", s); if (substr(s, 1, 1) != "[") exit
+    n = length(s); d = 0; q = 0; e = ""
+    for (i = 1; i <= n; i++) {
+      c = substr(s, i, 1)
+      if (q) { if (d == 2) e = e c; if (c == "\\") { i++; if (d == 2) e = e substr(s, i, 1) } else if (c == "\"") q = 0; continue }
+      if (c == "\"") { q = 1; if (d == 2) e = e c; continue }
+      if (c == "{" || c == "[") { d++; if (d == 2) e = ""; else if (d == 3) e = e "0"; continue }
+      if (c == "}" || c == "]") { d--; if (d == 1) print e; if (d == 0) exit; continue }
+      if (d == 2) e = e c
+    } }')"
+  printf '%s\n' "$entries" | grep -E '"agent_type"[[:space:]]*:[[:space:]]*"[^"]*referee' \
+    | grep -E '"status"[[:space:]]*:' \
+    | grep -vEq '"status"[[:space:]]*:[[:space:]]*"(completed|complete|done|failed|error|killed|cancelled|canceled|stopped)"' && exit 0 ;;
+esac
 
-# REFEREE HOLD. hooks/script-voice writes cp-ref-requested-<sid> (the pending files) when code
-# with new choice lines ran, in the main session or a subagent, and cp-ref-dispatched-<sid>
-# when the main session calls the referee; hooks/prompt-nudges clears both at the next typed
-# prompt, so the hold spans task notifications. The transcript is a second witness for the
-# call; it "may lag", so a missing call blocks at most once (cp-ref-blocked). Fails open.
+# The transcript, read by the record meanings in skills/diagnose/scripts/transcript.py. A human
+# prompt is a user record that is not a tool result, isMeta (a skill body, image metadata, "Stop
+# hook feedback") or a compact summary, and is typed, queued, suggestion_accepted or sdk; from a
+# client that tags no source, plain text not starting with <. An api-request-blob record repeats
+# earlier messages, tool calls included, at a later line: it is never read.
+blob='^([0-9]+:)?[{]"type":[[:space:]]*"api-request-blob"'
+prompt_line() {
+  local users tagged plain
+  users="$(grep -n '"type":[[:space:]]*"user"' "$transcript" 2>/dev/null | grep -vE "$blob" \
+    | grep -vE '"type":[[:space:]]*"tool_result"|"toolUseResult":|"isMeta":[[:space:]]*true|"isCompactSummary":[[:space:]]*true')"
+  tagged="$(printf '%s\n' "$users" | grep -E '"promptSource":[[:space:]]*"(typed|queued|suggestion_accepted|sdk)"' | tail -1 | cut -d: -f1)"
+  plain="$(printf '%s\n' "$users" | grep -v '"promptSource"' | grep -v '"origin"' \
+    | grep -vE '"content":[[:space:]]*("|\[[{]"type":[[:space:]]*"text",[[:space:]]*"text":[[:space:]]*")<' | tail -1 | cut -d: -f1)"
+  if [ "${plain:-0}" -gt "${tagged:-0}" ]; then printf '%s' "$plain"; else printf '%s' "$tagged"; fi
+}
+# the conversation since the last human prompt (the whole transcript when none is found)
+this_turn() { local p; p="$(prompt_line)"; tail -n +"${p:-1}" "$transcript" 2>/dev/null | grep -vE "$blob"; }
+
+# REFEREE HOLD. The transcript is a second witness for the call; it "may lag", so a missing call
+# blocks at most once (cp-ref-blocked).
 text_dir="$(cd "$(dirname "$0")" && pwd)/text"
 ref_req="${st}/cp-ref-requested-${session_id}"
 ref_rows=""
@@ -57,11 +92,24 @@ if [ -s "$ref_req" ]; then
   called=0
   [ -e "${st}/cp-ref-dispatched-${session_id}" ] && called=1
   if [ "$called" = 0 ] && [ -n "$transcript" ] && [ -r "$transcript" ]; then
-    p_line="$(grep -n '"type":[[:space:]]*"user"' "$transcript" 2>/dev/null | grep -v 'tool_result' | tail -1 | cut -d: -f1)"
-    tail -n +"${p_line:-1}" "$transcript" 2>/dev/null | grep -E '"name":[[:space:]]*"(Agent|Task)"' | grep -q 'referee' && called=1
+    # an Agent or Task call whose subagent_type names the referee (only those calls carry one)
+    this_turn | grep -Eq '"subagent_type":[[:space:]]*"[^"]*referee' && called=1
   fi
+  ref_late="${st}/cp-ref-late-${session_id}"
   if [ "$called" = 1 ]; then
     ref_rows="$(cat "${text_dir}/referee-rows.md" 2>/dev/null)"
+    # late files: code with new choice lines ran after the call, and no call followed
+    if [ -s "$ref_late" ] && [ ! -e "${st}/cp-ref-late-dispatched-${session_id}" ] \
+       && [ -n "$transcript" ] && [ -r "$transcript" ] && [ ! -e "${st}/cp-ref-blocked-late-${session_id}" ]; then
+      r="$(cat "${text_dir}/referee-again.md" 2>/dev/null)"
+      if [ -n "$r" ] && : 2>/dev/null > "${st}/cp-ref-blocked-late-${session_id}"; then
+        files="$(tr -d '\\"' < "$ref_late" | awk 'NF' | paste -sd ',' - | sed 's/,/, /g')"
+        r="${r//\{files\}/$files}"
+        r="${r//\\/\\\\}"; r="${r//\"/\\\"}"; r="${r//$'\n'/ }"
+        printf '{"decision": "block", "reason": "%s"}\n' "$r"
+        exit 0
+      fi
+    fi
   elif [ -n "$transcript" ] && [ -r "$transcript" ] && [ ! -e "${st}/cp-ref-blocked-${session_id}" ]; then
     r="$(cat "${text_dir}/referee-stop.md" 2>/dev/null)" && [ -n "$r" ] || exit 0
     : 2>/dev/null > "${st}/cp-ref-blocked-${session_id}" || exit 0
@@ -73,41 +121,29 @@ if [ -s "$ref_req" ]; then
   fi
 fi
 
-# CHOICES GATE — runs in every project, before the opt-in check. The user's
-# standing complaint: "I need to know what you have done." When this turn wrote
-# or ran analysis code and the final reply has no "Choices I made" table, block
-# once with the reason. OUTS: the reply ends in a question (it stopped to ask),
-# or the turn produced no number, table, figure or dataset (say so in one line).
-# Once per user prompt (state keyed on the typed prompt, else the prompt's transcript line); the
-# stop_hook_active check above already prevents a second block in a row.
-if [ -n "$transcript" ] && [ -r "$transcript" ]; then
-  prompt_line="$(grep -n '"type":[[:space:]]*"user"' "$transcript" 2>/dev/null | grep -v 'tool_result' | tail -1 | cut -d: -f1)"
-  prompt_line="${prompt_line:-1}"
-  turn_blob="$(tail -n +"$prompt_line" "$transcript" 2>/dev/null | tail -c 600000)"
-  ran_code=0
-  printf '%s' "$turn_blob" | grep -Eq '"name":[[:space:]]*"(Write|Edit)".*"file_path":[[:space:]]*"[^"]*\.(R|r|jl)"' && ran_code=1
-  printf '%s' "$turn_blob" | grep -Eq '"name":[[:space:]]*"(Write|Edit)".*"file_path":[[:space:]]*"[^"]*\.py".*(pandas|numpy|statsmodels|pyfixest|linearmodels|sklearn|polars)' && ran_code=1
-  printf '%s' "$turn_blob" | grep -Eq '"name":[[:space:]]*"Bash".*"command":[[:space:]]*"[^"]*(Rscript|julia |R -e|R CMD BATCH|R --vanilla)' && ran_code=1
-  last_msg="$(printf '%s' "$payload" | grep -oE '"last_assistant_message"[[:space:]]*:[[:space:]]*"([^"\\]|\\.)*"' | head -1)"
-  [ -z "$last_msg" ] && last_msg="$(printf '%s' "$turn_blob" | grep '"type":[[:space:]]*"assistant"' | grep '"type":[[:space:]]*"text"' | tail -1)"
-  has_table=0; printf '%s' "$last_msg" | grep -qi 'choices i made' && has_table=1
-  asks=0; printf '%s' "$last_msg" | tail -c 400 | grep -q '?' && asks=1
-  choices_state="${st}/cp-stop-choices-${session_id}-${prompt_line}"
-  # the user turn, not the transcript window: hooks/script-voice marks analysis code written or
-  # run since the last typed prompt, so the reply written after a task notification is still
-  # gated, once per typed prompt (hooks/prompt-nudges clears both markers)
-  if [ -e "${st}/cp-turn-code-${session_id}" ]; then
-    ran_code=1; choices_state="${st}/cp-stop-choices-turn-${session_id}"
-  fi
-  if [ "$ran_code" = 1 ] && [ "$has_table" = 0 ] && [ "$asks" = 0 ] && [ ! -f "$choices_state" ]; then
-    # the reason text lives in hooks/text/choices-gate.md; a missing file means stay silent
-    r="$(cat "${text_dir}/choices-gate.md" 2>/dev/null)" && [ -n "$r" ] || exit 0
-    [ -n "$ref_rows" ] && r="${r} ${ref_rows}"
-    : 2>/dev/null > "$choices_state" || true
-    r="${r//\\/\\\\}"; r="${r//\"/\\\"}"; r="${r//$'\n'/ }"
-    printf '{"decision": "block", "reason": "%s"}\n' "$r"
-    exit 0
-  fi
+# CHOICES GATE. The user's standing complaint: "I need to know what you have done."
+[ -e "${st}/cp-turn-code-${session_id}" ] || exit 0
+choices_state="${st}/cp-stop-choices-turn-${session_id}"
+[ -e "$choices_state" ] && exit 0
+last_msg="$(printf '%s' "$payload" | grep -oE '"last_assistant_message"[[:space:]]*:[[:space:]]*"([^"\\]|\\.)*"' | head -1)"
+if [ -z "$last_msg" ] && [ -n "$transcript" ] && [ -r "$transcript" ]; then
+  last_msg="$(this_turn | tail -c 600000 | grep '"type":[[:space:]]*"assistant"' | grep '"type":[[:space:]]*"text"' | tail -1)"
+fi
+# no reply to read: nothing to judge
+[ -n "$last_msg" ] || exit 0
+has_table=0; printf '%s' "$last_msg" | grep -qi 'choices i made' && has_table=1
+# the reply stops to ask when its last non-space character is a question mark (a ? inside a URL
+# near the end is not a question); the exit applies to this gate only
+reply_end="$(printf '%s' "$last_msg" | grep -oE '"(last_assistant_message|text)"[[:space:]]*:[[:space:]]*"([^"\\]|\\.)*"' | tail -1 \
+  | sed -E 's/"$//; s/(\\[nrt]|[[:space:]])*$//')"
+asks=0; case "$reply_end" in *'?') asks=1 ;; esac
+if [ "$has_table" = 0 ] && [ "$asks" = 0 ]; then
+  # the reason text lives in hooks/text/choices-gate.md; a missing file means stay silent
+  r="$(cat "${text_dir}/choices-gate.md" 2>/dev/null)" && [ -n "$r" ] || exit 0
+  [ -n "$ref_rows" ] && r="${r} ${ref_rows}"
+  : 2>/dev/null > "$choices_state" || exit 0
+  r="${r//\\/\\\\}"; r="${r//\"/\\\"}"; r="${r//$'\n'/ }"
+  printf '{"decision": "block", "reason": "%s"}\n' "$r"
 fi
 
 exit 0

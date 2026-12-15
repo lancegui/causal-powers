@@ -1,7 +1,7 @@
 {
   "name": "causal-powers",
-  "version": "1.0.0",
-  "description": "Econometrics and data-analysis discipline delivered at the moments choices are made: an always-on card of principles, the author's script voice before the first script, a referee subagent that reads code with new sample, construction or estimation choices, a Choices I made table on every result, typed commands (roadmap, referee, choices, check, voice, tidy), and short reference files for causal identification, structural estimation, prediction, descriptive evidence, data checks and figures. R, Julia, and Python.",
+  "version": "1.1.0",
+  "description": "Econometrics and data-analysis discipline delivered at the moments choices are made: an always-on card of principles, the author's script voice before the first script, a referee subagent that reads code with new sample, construction or estimation choices, a Choices I made table on every result, typed commands (roadmap, referee, choices, check, voice, tidy, consolidate), and short reference files for causal identification, structural estimation, prediction, descriptive evidence, data checks and figures. R, Julia, and Python.",
   "author": {
     "name": "Lance Gui",
     "email": "lance.guixiaofan@gmail.com",
@@ -26,10 +26,11 @@
     "python"
   ],
   "skills": "./skills/",
+  "hooks": "./hooks/codex.json",
   "interface": {
     "displayName": "Causal Powers",
     "shortDescription": "An economist's discipline for data analysis: ask before an open choice, show every choice made",
-    "longDescription": "A card of principles for data analysis, causal inference and econometrics, with short reference files (causal identification, structural estimation, prediction, descriptive evidence, data checks, figures, script voice) and six commands (roadmap, referee, choices, check, voice, tidy). The agent asks before using a choice a referee would question and reports every choice its code made. R, Julia and Python. The hooks that deliver these rules at fixed moments run on Claude Code only.",
+    "longDescription": "Research guidance for R, Julia and Python. Local Codex hooks deliver the script voice, flag choices for referee review and prompt for a Choices I made table. Review and trust the plugin hooks to enable them. Seven explicit commands cover planning, review, reporting, verification, script style, project organization and stale project notes.",
     "developerName": "Lance Gui",
     "category": "Data & Analytics",
     "capabilities": [
@@ -38,8 +39,8 @@
       "Write"
     ],
     "defaultPrompt": [
-      "$roadmap merge these two sources and build the outcome panel",
-      "$referee the pipeline behind the headline estimate"
+      "$causal-powers:roadmap merge these two sources and build the outcome panel",
+      "$causal-powers:referee the pipeline behind the headline estimate"
     ],
     "websiteURL": "https://github.com/lancegui/causal-powers"
   }

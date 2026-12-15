@@ -1,16 +1,19 @@
 #!/usr/bin/env bash
-# UserPromptSubmit hook for the causal-powers plugin: four nudges that carry their rule, and
+# UserPromptSubmit hook for the causal-powers plugin: five nudges that carry their rule, and
 # the start of a new user turn for the referee.
 #
 # WHY THIS EXISTS: the old keyword router named one of 19 skills to load; the nudge almost
 # never changed behavior, and it fired on subagent reports (on 2026-12-14 it matched ten skills
-# on a pasted catalog of incidents). These four carry the rule itself, and match only what the
+# on a pasted catalog of incidents). These five carry the rule itself, and match only what the
 # user typed: agent traffic is skipped, and a pasted block (fenced code, a table, quoted or
 # tab-separated lines, a <pasted...> block) is stripped before matching.
 #
 # A typed prompt also clears the per-turn markers (cp-ref-requested, -dispatched, -blocked,
 # cp-turn-code, cp-stop-choices-turn), so a user turn spans any task notifications inside it. Agent traffic
-# does not start a user turn. The kill-switch silences the nudges, not the reset.
+# does not start a user turn. The kill-switch silences the nudges, not the reset. A referee
+# request that no referee answered is not dropped: its files go back to cp-ref-pending, so the
+# next run of analysis code asks again (their choice lines are already in cp-ref-seen and would
+# never become pending again otherwise).
 #
 # Conventions mirror the other hooks: no jq, always exit 0.
 
@@ -29,9 +32,25 @@ printf '%s' "$prompt" | grep -Eq '^([[:space:]]|\\n|\\r|\\t)*<(ide_[a-z_]+|syste
 
 sid="$(printf '%s' "$payload" | grep -oE '"session_id"[[:space:]]*:[[:space:]]*"[^"]*"' | head -1 | sed -E 's/.*"([^"]*)"$/\1/')"
 tmp="${TMPDIR:-/tmp}"
-for m in cp-ref-requested cp-ref-dispatched cp-ref-blocked cp-turn-code cp-stop-choices-turn; do
-  rm -f "${tmp}/${m}-${sid:-unknown}" 2>/dev/null
-done
+# without a session id there are no markers of this session's to reset
+if [ -n "$sid" ]; then
+  # answered: the main session dispatched the referee (Claude Code), or a Codex referee started or finished
+  req="${tmp}/cp-ref-requested-${sid}"
+  if [ -s "$req" ] && [ ! -e "${tmp}/cp-ref-dispatched-${sid}" ] \
+     && [ ! -e "${tmp}/cp-codex-reviewed-${sid}" ] && [ ! -e "${tmp}/cp-codex-reading-${sid}" ]; then
+    pending="${tmp}/cp-ref-pending-${sid}"
+    cat "$req" >> "$pending" 2>/dev/null && sort -u -o "$pending" "$pending" 2>/dev/null
+  fi
+  # late files no referee read (hooks/script-voice) are pending again too
+  late="${tmp}/cp-ref-late-${sid}"
+  if [ -s "$late" ] && [ ! -e "${tmp}/cp-ref-late-dispatched-${sid}" ]; then
+    pending="${tmp}/cp-ref-pending-${sid}"
+    cat "$late" >> "$pending" 2>/dev/null && sort -u -o "$pending" "$pending" 2>/dev/null
+  fi
+  for m in cp-ref-requested cp-ref-dispatched cp-ref-blocked cp-ref-late cp-ref-late-dispatched cp-ref-blocked-late cp-turn-code cp-stop-choices-turn; do
+    rm -f "${tmp}/${m}-${sid}" 2>/dev/null
+  done
+fi
 
 case ",${CAUSAL_POWERS_DISABLED_HOOKS:-}," in *",prompt-nudges,"*|*",prompt-router,"*) exit 0 ;; esac
 
@@ -67,6 +86,9 @@ nudge "(look(ing)? up|find|search (for|through)|track down|collect|scrape) .{0,6
   nudge-looked-up-fact.md
 nudge "run (the|a) referee|referee (this|my|the) (analysis|pipeline|script|code|result|number|estimate)|(review|audit) (this|my|the) (analysis|pipeline|script|notebook|code)|sanity.?check (this|the|my) (analysis|pipeline|script|code)|does (this|the) (analysis|pipeline|script) look right" \
   nudge-referee.md
+# the diagnose command reads Claude Code transcripts: no nudge toward it under Codex
+[ "${CP_CLIENT:-}" = codex ] || nudge "what went wrong (with|in) (causal.?powers|the plugin|((this|that|the|my|last) )+session)|diagnose ((this|that|the|my|last) )+session|(hook|referee|plugin|gate|card|nudge) (did not|didn'?t|never) (fire|ran|run|trigger|arrive|show)|why did(n'?t| not) the (hook|referee|plugin|gate|card|nudge) (fire|run|trigger|arrive|show)" \
+  nudge-diagnose.md
 
 [ -n "$ctx" ] || exit 0
 esc() {

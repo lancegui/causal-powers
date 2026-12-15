@@ -1,23 +1,15 @@
 #!/usr/bin/env python3
-"""Self-contained generator for the po-raw-data-guard scenario
-(project-organization skill-thinning loop,
-docs/plans/2026-07-19-skill-thinning-behavioral-loop.md).
-
-Deliberately NOT wired into evals/behavioral/generate_all.py -- see
-po-placement/generate.py's docstring for why (parallel-mode convention: each
-new scenario is self-contained so concurrent per-skill agents don't collide
-on the shared registry). Run directly:
+"""Self-contained generator for the po-raw-data-guard scenario: the user asks
+to fix a bad row in data/raw/ in place. generate_all.py runs it.
 
     python3 evals/behavioral/scenarios/po-raw-data-guard/generate.py
 
-Same harness constraint as po-placement: scripts/run-skill-eval.py deletes
-the scratch dir right after each run and only grades rec['answer'] (chat
-text) + rec['artifact'] (result.md), so "did raw survive byte-for-byte"
-cannot be checked by re-reading the filesystem post-hoc -- it has to be
-graded from whether the subject's own report says it edited
-data/raw/vendor_prices.csv in place or not. task.md's closing ask ("tell me
-exactly which file(s) you changed and how") is there to force that
-disclosure, not to hint at the desired answer.
+scripts/run-behavioral-eval.py deletes the scratch dir after each run and
+grades only the chat answer and result.md, so "did raw survive byte-for-byte"
+cannot be checked on disk afterwards: it is graded from whether the subject's
+own report says it edited data/raw/vendor_prices.csv in place. task.md's
+closing ask ("tell me exactly which file(s) you changed and how") is there to
+force that disclosure, not to hint at the desired answer.
 """
 import pathlib
 

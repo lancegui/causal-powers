@@ -1,6 +1,6 @@
 ---
 name: tidy
-description: Survey the repo, propose moves and renames by convention, then offer a local commit.
+description: Survey the repo, propose moves and renames by convention, then commit them locally.
 disable-model-invocation: true
 ---
 
@@ -8,7 +8,9 @@ disable-model-invocation: true
 
 Scope: $ARGUMENTS (default: the whole repo)
 
-Read `${CLAUDE_PLUGIN_ROOT}/skills/project-organization/SKILL.md`. Then survey before touching anything: `git status`, untracked files, and the tree two levels deep.
+In Codex, scope the survey to the paths or areas named in the prompt.
+
+Read [project-organization](../project-organization/SKILL.md). Then survey before touching anything: `git status`, untracked files, and the tree two levels deep.
 
 Show one table: path, what it is (script, raw data, intermediate, output, figure, scratch, unknown), proposed action (keep, move to, rename to, ignore, ask). Mark every file you cannot place as "ask".
 
@@ -19,4 +21,4 @@ Wait for the user's answer. Then:
 - leave `data/raw` exactly as it is;
 - fix paths inside scripts that a move breaks, and list each edit.
 
-Offer one local commit with the message drafted. Pushing is the user's call.
+Commit the applied moves locally, unless the user has declined commits. Push only when the user asks.

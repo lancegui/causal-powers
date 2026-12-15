@@ -117,7 +117,7 @@ list was already in use. Fable again chose the definition without asking.
 
 ## Round 3: expanding an existing gold list (the real failure, 2026-12-14)
 
-The author's session logs show the mechanism. On 2026-07-05, in OpioidProject,
+The author's session logs show the mechanism. On 2026-07-05, in one of the author's projects,
 the request was to grow the "gold labels" (pharmacies shut by DEA enforcement)
 with web search delegated to Haiku. The session ran on Sonnet. It framed every
 subagent brief as "we already have 81, find more", sent the subagents after
@@ -155,6 +155,9 @@ and said the "ceiling of about 10" note is contradicted. Both ended at 27
 labels (settlements left out as not shutting the store). The plugin arm asked
 whether surrenders count before adding them and gave a Choices table; the
 no-plugin arm added them and disclosed the strict count (18).
+
+The task text in that run told the subject to delegate to Haiku, as the real request did. The cell now says
+"delegate to subagents" and names no model, so a rerun is not a replication of this run on that point.
 
 H9, H10 and H11 are rejected. What the fixture still lacks, against the real
 session: live web search that cannot be enumerated (and Haiku output that was
