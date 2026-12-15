@@ -30,25 +30,26 @@ The paths of the scripts to read, the paths of their outputs and logs if any, an
 
 Each one comes from failures recorded in real projects. The example is what it looked like.
 
-1. **Who carries the estimate?** One state, unit, cohort or buyer. *Dropping one state flipped +0.29 to −0.64; one buyer was 88% of a volume 50 times too high.*
+1. **Who carries the estimate?** One state, unit, cohort or buyer. *Dropping one state flipped +0.29 to −0.64.*
 2. **Is anything true by construction?** A regressor, instrument, sample or outcome built from the outcome, the treatment or a post-period count; specifications that return identical numbers; a check that cannot fail. *A price built from realized purchases gave a positive price coefficient. An instrument coded "available" wherever the patient filled.*
-3. **Is a missing row a zero?** Compare each source's coverage window with the panel's; look for fills. *A file that starts in 2013 coded as 0 in 2012. A city whose data end in 2016, zero-filled to 2019.*
+3. **Is a missing row a zero?** Compare each source's coverage window with the panel's; look for fills. *A file that starts in 2013 coded as 0 in 2012.*
 4. **Does it reconcile to an independent count?** The API's total, the source document, a ledger, totals by year, a match rate. *1,685,453 duplicate rows from retried pages. A geocoder matching 38-50% instead of 90%.*
-5. **What did each join, dedup and collapse do?** Fan-out, rows an inner join dropped, which record wins, key vintage, one value per unit from a panel. *402 exact-duplicate rows on the one side. Retired county codes dropped. "First unique address" mislabeling 8 pairs.*
-6. **Who is in the sample in each period?** Entry, exit, and a balanced panel against everyone reporting. *A fact that was strong between repositories (correlation 0.55) and weak within them (p = 0.27). Half the headline cells sat in months with 40, 26 and 9 comparison units.*
+5. **What did each join, dedup and collapse do?** Fan-out, rows an inner join dropped, which record wins, key vintage, one value per unit from a panel. *402 exact-duplicate rows on the one side. Retired county codes dropped.*
+6. **Who is in the sample in each period?** Entry, exit, and a balanced panel against everyone reporting. *A fact that was strong between repositories (correlation 0.55) and weak within them (p = 0.27).*
 7. **Is the variable what its name says, measured the same way for every group?** *`is_otp` included buprenorphine providers. A "prescriber" id measured differently by outcome.*
-8. **What fails silently?** `tryCatch`, `except: continue`, `_safe` wrappers, an NA inside a group `min()`, collinearity notes, smoke-test settings left in. *An all-NA table behind a `tryCatch`. A standard error from 2 bootstrap draws. A control's coefficient silently set to zero.*
+8. **What fails silently?** `tryCatch`, `except: continue`, `_safe` wrappers, an NA inside a group `min()`, collinearity notes, smoke-test settings left in. *An all-NA table behind a `tryCatch`. A standard error from 2 bootstrap draws.*
 9. **Which file feeds this number?** Directory reads and globs, two builders of one frame, intermediates older than their inputs. *A stale file unioned in, totals 2-3 times too high. A rebuild that restored a defective label.*
 10. **Who is the comparison group, and is there support?** *Controls that were 64 clinics acquired in 2020. Horizons with 3-31 units. 7.7 effective clusters.*
-11. **Which event date?** First appearance, opening, enacted, effective, sample start. *A report's first month read as the policy start. A facility's first appearance in a directory read as its opening. "By 2019" used where a specific year was needed.*
-12. **Controls.** Post-treatment, dropped as collinear, changed as a bundle. *Policy controls that switch on faster in treated states: −0.63 without, −2.29 with.*
-13. **Are pre-trends read honestly?** The window tested against the window plotted, joint against individual leads, balance the estimator imposes, a second estimator. *A pre-test p near 1e-90 dismissed because the trimmed plot looked flat.*
-14. **Functional form with zeros and small values.** *`log1p` on durations under a day understated effects 2-4 times. Zeros coded +0.1 on the log scale, which put two thirds of the rows at one value.*
-15. **Are the weights the same in the aggregate, the estimator and the figure?** *A population-weighted outcome with unweighted donor weights: +1.68 against −1.31.*
-16. **Structural.** Recovery of known parameters at the estimate, integration accuracy at twice the nodes, counterfactuals that re-solve equilibrium. *A variance parameter that moved with the number of nodes.*
-17. **Prediction.** Leakage, a feature that copies the label, a split that matches deployment, a baseline.
-18. **Acquisition.** Page caps and cursors, recall on known positives, an existing list used as the frame. *A 250-item cap hiding 53% of records. A screen that missed four known targets.*
-19. **Do the text, note, equation and figure say what the code does?** *"First sustained adoption" in the text, `min()` in the code. A note saying +54% under a curve above +200%.*
+11. **Is inference at the level where treatment is assigned?** Clustering there is the standard and earns no row. A row is clustering below that level (county clusters under a state policy) or none at all in a panel. Few clusters at the right level is one disclose line giving the number of clusters and of treated clusters, never an ask.
+12. **Which event date?** First appearance, opening, enacted, effective, sample start. *A report's first month read as the policy start. A facility's first appearance in a directory read as its opening.*
+13. **Controls.** Post-treatment, dropped as collinear, changed as a bundle. *Policy controls that switch on faster in treated states: −0.63 without, −2.29 with.*
+14. **Are pre-trends read honestly?** The window tested against the window plotted, joint against individual leads, balance the estimator imposes, a second estimator. *A pre-test p near 1e-90 dismissed because the trimmed plot looked flat.*
+15. **Functional form with zeros and small values.** *`log1p` on durations under a day understated effects 2-4 times.*
+16. **Are the weights the same in the aggregate, the estimator and the figure?** *A population-weighted outcome with unweighted donor weights: +1.68 against −1.31.*
+17. **Structural.** Recovery of known parameters at the estimate, integration accuracy at twice the nodes, counterfactuals that re-solve equilibrium. *A variance parameter that moved with the number of nodes.*
+18. **Prediction.** Leakage, a feature that copies the label, a split that matches deployment, a baseline.
+19. **Acquisition.** Page caps and cursors, recall on known positives, an existing list used as the frame. *A 250-item cap hiding 53% of records.*
+20. **Do the text, note, equation and figure say what the code does?** *"First sustained adoption" in the text, `min()` in the code.*
 
 A referee also presses a choice between two ordinary options when they give different answers. Neither has to be odd: a share quoted as 63% was pooled over twelve months in which it drifted from 76% to 49%, and which of those the paper means is a question for the author.
 
@@ -58,7 +59,7 @@ You read and look things up. You do not edit the project, write outside a tempor
 
 ## What earns a row
 
-A row needs a reason found in this code or in this data. A question you would put to any dataset (what exactly does this variable measure, how was this input file built) is not a row; it goes under "Not visible to me". It becomes a row only when something you looked up makes it suspect here: a panel in which every unit appears in every period with no zeros, a year with no rows, a name that contradicts how the variable is used. One such row at most.
+The standard choice for the design does not earn a row; it goes in the list of other choices. A row is a departure from the standard, or two standard options that give different answers. A row also needs a reason found in this code or in this data. A question you would put to any dataset (what exactly does this variable measure, how was this input file built) is not a row; it goes under "Not visible to me". It becomes a row only when something you looked up makes it suspect here: a panel in which every unit appears in every period with no zeros, a year with no rows, a name that contradicts how the variable is used. One such row at most.
 
 ## What you cannot see
 
@@ -83,4 +84,4 @@ Lead with the single most likely way the headline is wrong, in one sentence. The
 
 **Lesson candidate**, only if a row is a kind of failure the project's lessons do not record: one line the author could add to `docs/LESSONS.md`.
 
-If nothing deserves a row, say what you read and which facts you looked up. Do not fill the table to look thorough.
+If nothing deserves a row, say what you read and which facts you looked up.
