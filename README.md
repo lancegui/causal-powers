@@ -37,7 +37,7 @@ Causal Powers therefore introduces no new methodology. It reorganizes these well
 - **A senior economist's instincts, not an RA's checklist.** Forms a prior on sign, magnitude, and mechanism before the data; reads every estimate in interpretable units and judges *economic*, not just statistical, significance; refuses a causal claim without a named design ("what's your experiment?").
 - **Never changes the goal behind your back.** Dropping data, swapping a spec, "upgrading" the design mid-debug — each one stops and asks. You stay in control of the estimand, the sample, and the design; the agent loops autonomously *toward the agreed goal*, never past it.
 - **Plans at two altitudes.** It pins the estimand before code (study altitude) *and* the small-step roadmap before a merge or a debug (task altitude) — the roadmap you approve first, not a dive.
-- **Measured, not asserted.** Ships a trigger CI and a planted-silent-failure benchmark. Most skill libraries can't tell you whether they actually help; this one is instrumented (`scripts/eval-triggers.py`, `scripts/run-behavioral-eval.py`).
+- **Measured, not asserted.** Ships hook unit tests, a planted-silent-failure benchmark and field evals. Most skill libraries can't tell you whether they actually help; this one is instrumented (`scripts/test-moments.sh`, `scripts/run-behavioral-eval.py`, `scripts/run-field-eval.py`).
 
 ## The flow
 
@@ -170,14 +170,11 @@ discipline present, makes the chain *fire* reliably, and makes long work resumab
   `wrong-number-debugging`, `analysis-review`, and `result-verification` each end
   by logging the failure class that bit, and general lessons fold back into the
   skills.
-- **Evals that measure both halves** (`evals/`, `scripts/`). *Does it fire?* —
-  `scripts/eval-triggers.py` runs the trigger corpus (including full
-  payload-shaped cases) through the keyword router that `hooks/prompt-nudges` replaced (retired; the
-  baseline is historical) against a committed
-  regression baseline, enforces the 1024-char frontmatter cap and the
-  `AGENTS.md` sync, and has a `--live` description-matching mode that scores
-  contested phrases against expected winners alongside the *competing*
-  superpowers descriptions. *Does it catch anything?* —
+- **Evals that measure both halves** (`evals/`, `scripts/`). *Does it fire?*
+  `scripts/test-moments.sh` runs real-shaped payloads through the hooks
+  (should-fire and shouldn't-fire lists for every choice pattern, card and
+  nudge), and `scripts/test-budgets.sh` holds every injected text to a word
+  and character budget. *Does it catch anything?*
   `scripts/run-behavioral-eval.py` A/Bs `claude -p` across **baseline / card /
   plugin** arms (the plugin arm installs the real hooks + skills into an
   isolated config; `--user-reply` adds the second turn that sign-off gates
@@ -311,9 +308,9 @@ its named records yourself. Full mapping in
 causal-powers/
 ├── skills/        # the 18 disciplines; plain SKILL.md — also Codex-native
 ├── agents/        # referee
-├── hooks/         # Claude Code: always-on block + trigger router + plan resumability
-├── evals/         # trigger/ (router CI corpus + baseline) · behavioral/ (planted-silent-failure benchmark)
-├── scripts/       # eval-triggers.py (trigger CI) · run-behavioral-eval.py (benchmark) · install-codex.sh
+├── hooks/         # Claude Code: always-on card, write/run hook, Stop gate, prompt nudges, plan resumability; texts in hooks/text/
+├── evals/         # behavioral/ (planted-silent-failure benchmark) · field/ (field evals on realistic requests)
+├── scripts/       # test-*.sh and lint-plugin.sh (hook tests, budgets, lint) · run-behavioral-eval.py · run-field-eval.py · install-codex.sh
 ├── docs/          # LESSONS.md template + dated design & measurement notes
 ├── AGENTS.md      # always-on discipline for Codex / other agents; kept synced with hooks/session-context.md
 ├── .codex-plugin/   # Codex plugin manifest

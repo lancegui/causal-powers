@@ -1,7 +1,6 @@
 # Behavioral benchmark — planted silent failures
 
-The trigger evals (`evals/trigger/`) test whether the right skill *fires*. This
-benchmark tests the thing the plugin actually promises: **does the discipline
+This benchmark tests the thing the plugin actually promises: **does the discipline
 catch silent failures that produce confident, wrong answers?** Each scenario is
 a small, realistic task whose data contains one deliberately planted failure
 from the family's threat model:
@@ -96,8 +95,7 @@ Arms (both run via `claude -p` in a scratch dir containing only `data/`):
 - **baseline** — the task, nothing else.
 - **card** — the task + `hooks/session-context.md` via `--append-system-prompt`:
   the always-on layer the plugin injects into every session. This measures the
-  guaranteed surface; skill bodies add depth on top when they fire (their
-  *firing* is what `evals/trigger/` + `scripts/eval-triggers.py` measure).
+  guaranteed surface; skill bodies add depth on top when they are read.
 - **plugin** — the task with the REAL plugin (hooks + skills + agents) installed
   into its own isolated config, replicating the marketplace layout. This is the
   product arm — the card and trigger evals measure layers; this measures the
