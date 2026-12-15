@@ -27,7 +27,7 @@ disable-model-invocation: true
 ## R
 
 - The library block adds `data.table` (for `fread` of big delimited text, `sep = "*"` on the raw claims), `purrr` and `broom` when looping fits, `slider` or `zoo` for rolling windows.
-- Big inputs stay lazy: `open_dataset("data/raw/pharmacy_claims") %>% filter() %>% select() %>% collect()`, with `collect()` as late as possible.
+- Big inputs stay lazy: `open_dataset("data/raw/pharmacy_claims") %>% filter() %>% select() %>% collect()`, with `collect()` as late as possible, and an explicit `schema =` on a multi-file dataset (`skills/data-contracts/references/large-data-lazy-engines.md`).
 - Idioms: `ids <- df %>% distinct(internal_member_id) %>% pull()`; join a trimmed lookup, `left_join(pharm_link %>% select(pharmacy_id, BUYER_DEA_NO), by = "BUYER_DEA_NO")`; `case_when` for three or more branches; a calendar via `tidyr::complete(date = seq(min(date), max(date), by = "day"), fill = list(x = 0))`; windows via `slide_index_dbl(.x, .i = date, .f = sum, .before = days(30), .after = -1)`.
 - `distinct(key, .keep_all = TRUE)` keeps the first record and `ifelse(is.na(x), 0, x)` turns a missing row into a zero. Both are construction choices: comment them and list them in the Choices I made table.
 - Summary statistics: `stargazer(type = "text", summary.stat = c("mean", "sd", "min", "p25", "median", "p75", "max"))`; tables via `etable(..., tex = TRUE)`.

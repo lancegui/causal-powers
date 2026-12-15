@@ -68,6 +68,15 @@ A source that is already a 30 percent sample, or already filtered, miscounts by 
 
 A failed reconciliation is never closed by adjusting the total. It means a step corrupted the data; bisect to that step.
 
+## Large or multi-file sources
+
+When a source is too big to read whole, the build runs in a lazy engine (R `arrow` with `dplyr`, `pyarrow`, polars lazy frames, chunked partial sums in Julia) and four rules apply. Idiom in three languages: `skills/data-contracts/references/large-data-lazy-engines.md`.
+
+1. Open multi-file parquet with an explicit schema listing only the columns used: `open_dataset(files, schema = SCH)`. The inferred schema comes from one file, and types drift across files; an ID read as an integer loses its leading zeros and stops matching, with no error.
+2. Set Arrow's thread pools yourself (`set_cpu_count()`, `set_io_thread_count()`); the defaults take every core, and memory peaks with them.
+3. Filters, joins to small lookups, derived columns and the group-by all run in the engine; `collect()` comes after the aggregation. Arrow's quantiles are approximate, so an exact median waits for the collected table.
+4. Each stage ends by reconciling: rows in equal the summed counts out, totals match a constant fixed from the raw source, each aggregated table is unique on its key. Such a build runs unattended, so here a violation stops the script.
+
 ## Estimation runs
 
 A specification, a robustness variant or a placebo run on the validated frame adds no asserts. The checks upstream already fixed its sample. The exception is a run that reads raw data on its own, such as a standalone rerun or a delegated spec that rebuilds its input: that load is a new boundary and gets its NA map.

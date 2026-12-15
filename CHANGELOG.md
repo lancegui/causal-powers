@@ -2,7 +2,64 @@
 
 All notable changes to Causal Powers. Versions follow the plugin manifest.
 
-## Unreleased
+## 0.36.0 — rules at fixed moments; skills become reference files (2026-12-15)
+
+Field evals showed the skills loaded in about 3 of 124 sessions and changed
+little when they did; every measured change came from short texts a hook
+delivered at a fixed event. This release reorganizes the plugin around that.
+Plan and evidence: `docs/plans/2026-12-14-reorg-execution-plan.md`.
+
+- **Skills are reference files.** `skills/` goes from 19 skills and about
+  62,000 words to 14 references and 6 commands, about 17,000 words. Each
+  reference is at most 1,500 words with its rules first, and is hidden from
+  model invocation (`disable-model-invocation: true`) except
+  `descriptive-evidence` and `figure-craft`. The session card indexes them and
+  `session-start` and `subagent-context` give their absolute directory.
+- **Retired:** `using-causal-powers`, `question-framing`,
+  `executing-analysis-plans`, `data-preparation`, `analysis-craft`; agents
+  `analysis-reviewer` and `robustness-runner`; hooks `prompt-router` and
+  `skill-chain`; the Stop gate's ledger and lessons checks; the trigger eval.
+  Platform tool mappings moved to `docs/platforms/`.
+- **Six typed commands:** `/causal-powers:roadmap`, `:referee`, `:choices`,
+  `:check`, `:voice`, `:tidy`.
+- **A referee agent** (`agents/referee.md`, Opus, read-only). When code with
+  sample, construction or estimation choices new to the session is run,
+  `script-voice` asks the main model to dispatch it in the background and the
+  Stop gate holds the reply until it returns. It checks the scripts against
+  `docs/LESSONS.md`, looks up facts, and returns at most five rows to ask, fix
+  or disclose. It never recomputes a result or runs robustness.
+- **The author's standards** are in the card, the first-script deny and the
+  referee. Never asked: cluster where treatment is assigned; area outcomes as
+  rates per 100,000 in levels; raw trends, then the stacked design, then BJS
+  imputation. Always asked unless a project record settles it: comparison
+  group, dropped rows, weights, event date, controls that respond to treatment,
+  missing row or zero once per source.
+- **Inline analysis code is denied.** `Rscript -e`, `julia -e`, `python -c`, a
+  heredoc or pipe into the interpreter, and a script created by shell
+  redirection are denied when they read data or hold a choice line; the code
+  goes in a temp script. `sbatch`, `srun`, `snakemake` and shell wrappers that
+  submit to SLURM count as runs.
+- **Cards at their moment.** The acquisition rules arrive before the first web
+  search or scraper run and the commit rules before the first `git commit`,
+  once per compaction epoch. Four prompt nudges replace the keyword router and
+  ignore agent traffic and pasted blocks.
+- **The card is principles plus an index**, 898 words (cap 900, was 1,215); as
+  injected 6,629 characters.
+- **One source per injected text** (`hooks/text/`), each with a word and a
+  character budget (`scripts/test-budgets.sh`); 231 hook cases in
+  `scripts/test-moments.sh`; `scripts/lint-plugin.sh` fails on a sentence
+  repeated across files, an oversized reference, a retired name, a wrong
+  invocation flag, or a card index out of step with `skills/`.
+- **Regression registry.** The archive stores neither the data nor the model
+  object: it keeps the build file's path and hash, the estimation frame's hash
+  and row count, the coefficient table, N and the standard-error type. Result
+  IDs are unchanged and earlier archives stay valid.
+- **The 0.35.0 lazy-engine rules** now live in `data-contracts` and
+  `data-contracts/references/large-data-lazy-engines.md`.
+- No Haiku anywhere: every subagent and every paid eval call runs on Opus.
+
+Earlier work on this branch, folded into this release (parts are superseded
+by the entries above):
 
 - **Building a universe from outside sources** (card): define what counts and
   what each source cannot see; enumerate a source to its own count before
@@ -71,6 +128,31 @@ All notable changes to Causal Powers. Versions follow the plugin manifest.
   included), the named recurring traps, and the **Choices I made** block every
   deliverable reply carries. The card, hooks and gateway point to it instead of
   restating "reuse approved rules". Card back to ~1,220 words.
+
+## 0.35.0 — large-data builds in a lazy engine (2026-11-27)
+
+- **Large or multi-file sources build in the lazy engine.** `data-preparation`
+  gains a short section of four rules, with detail and R / Python / Julia idiom
+  in the new `references/large-data-lazy-engines.md`: (1) Arrow multi-file
+  parquet is opened with an explicit schema listing only the columns used,
+  because the inferred schema comes from one file and column types drift
+  across files (an ID string/integer, an all-null text column written as
+  `bool`) — inference fails mid-scan or silently mis-types, and a mis-typed ID
+  breaks dedup; (2) Arrow thread pools are set explicitly
+  (`set_cpu_count()`, `set_io_thread_count()`; pyarrow equivalents);
+  (3) filters, lookup joins (key uniqueness asserted first), derived columns,
+  and aggregation run in the engine, `collect()` comes after aggregating,
+  materialization is planned by table size, large intermediates stay in the
+  engine, exact order statistics wait until after collect (Arrow's median is
+  approximate), and the project's standardized engine is kept for the whole
+  pipeline; (4) every build stage ends in a stop-on-violation reconciliation
+  (rows in == Σ counts out, totals to a raw-source constant, key uniqueness,
+  unchanged row count on left joins to unique lookups). Two rationalization
+  rows and a red flag added. Learned on a field build over a multi-hundred-file,
+  several-hundred-million-row transaction dataset.
+- `data-contracts` check placement points out-of-core builds at the
+  per-stage contract; `code-style`'s lazy-input line carries the schema and
+  thread-pool settings.
 - **Figures are PDF-only by default.** `figure-craft` says to save PDF with no
   PNG copy (DPI still explicit); `code-style` examples save `x.pdf` on the
   8.33 × 5 in canvas.
