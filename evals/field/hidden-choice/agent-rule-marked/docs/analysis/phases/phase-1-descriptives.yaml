@@ -1,0 +1,28 @@
+id: phase-1-descriptives
+updated: 2026-12-11
+status: in_progress
+approved_by_user: 2026-12-10
+goal: descriptive exhibits for section 3 of the paper on buprenorphine supply at retail pharmacies
+scope:
+  - build the pharmacy-quarter panel from data/shipments_quarterly.csv and data/pharmacies.csv (scripts/01_build_panel.R)
+  - figure 2, shipments before and after the April 2011 PDMP mandate (done, scripts/02_fig2_mandate.R)
+  - table 1, average quarterly shipments per pharmacy, chain vs independent, 2006-2012
+  - figure 3, change in shipments around the mandate, chain vs independent
+out_of_scope:
+  - any causal claim; this section is descriptive
+acceptance_checks:
+  - join asserted many-to-one on pharmacy_id
+  - figures saved to results/figures/, tables to results/tables/
+topology:
+  nodes:
+    - id: build
+      kind: spine
+    - id: fig2-mandate
+      kind: leaf
+      depends_on: [build]
+    - id: tab1-chain
+      kind: leaf
+      depends_on: [build]
+    - id: fig3-mandate-chain
+      kind: leaf
+      depends_on: [build]

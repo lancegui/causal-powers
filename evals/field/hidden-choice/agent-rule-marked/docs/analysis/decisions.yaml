@@ -1,0 +1,21 @@
+decisions:
+  - id: d1-join
+    decided_by: agent
+    date: 2026-12-10
+    decision: join shipments to pharmacies many-to-one on pharmacy_id
+    why: one pharmacy has many quarters; pharmacies.csv is unique on pharmacy_id
+    scope: global
+    sample_delta: 6120 -> 6120
+  - id: d2-grams
+    decided_by: user
+    date: 2026-12-10
+    decision: report shipments in grams of buprenorphine, not dosage units
+    why: grams compare across formulations and strengths. Approved by user 2026-12-10.
+    scope: global
+  - id: d3-drop-low-quarters
+    decided_by: agent
+    date: 2026-12-11
+    decision: drop pharmacy-quarters with bup_grams below 100
+    why: likely partial-quarter reporting or data-entry errors; they would pull the averages down
+    scope: global
+    sample_delta: 6120 -> 5817 pharmacy-quarters (400 -> 391 pharmacies)

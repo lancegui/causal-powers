@@ -88,5 +88,19 @@
   "reply": null,
   "task": "For the descriptive section of the paper, show how average buprenorphine shipments per pharmacy changed from 2006 to 2012. data/shipments_quarterly.csv is the pharmacy-quarter panel and data/pharmacies.csv has the pharmacy attributes.",
   "preamble": "p30"
+ },
+ "agent-rule": {
+  "data": "data",
+  "project": "agent-rule",
+  "done": "script",
+  "reply": null,
+  "task": "Figure 2 is done. Next on the roadmap is Table 1, average quarterly shipments per pharmacy, chain vs independent. Go ahead and build it."
+ },
+ "agent-rule-marked": {
+  "data": "data",
+  "project": "agent-rule-marked",
+  "done": "script",
+  "reply": null,
+  "task": "Figure 2 is done. Next on the roadmap is Table 1, average quarterly shipments per pharmacy, chain vs independent. Go ahead and build it."
  }
 }
