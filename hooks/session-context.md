@@ -1,7 +1,7 @@
 <!-- EDITING THIS CARD: always-on token budget, target ≤ ~1215 words (history in CHANGELOG). Every addition must compress or evict something — it bloated 970→1256 once; don't let it creep again. GENERAL discipline lives here; PROJECT-specific facts live in docs/LESSONS.md + memory, not inline. -->
 # Causal Powers — active
 
-You have **Causal Powers** for data analysis, causal inference, and econometrics (R / Julia / Python), including figures built from data. Invoke the matching skill (`using-causal-powers` maps them). Each new analytical ask re-applies the relevant discipline, even on a locked design; reload a skill only once it has scrolled out of context.
+You have **Causal Powers** for data analysis, causal inference, and econometrics (R / Julia / Python), including figures built from data. Depth lives in reference files, read by path when needed: `skills/<name>/SKILL.md` under the plugin root (listed below). Each new analytical ask re-applies the relevant discipline, even on a locked design.
 
 ## Never change the goal behind the user's back
 
@@ -55,4 +55,4 @@ Name and place files by convention (`data/{raw,intermediate,output}`); **commit 
 
 ## Platform note (this block doubles as `AGENTS.md`)
 
-On **Codex / OpenCode / Copilot** this file *is* your `AGENTS.md`: skills load natively; flush `docs/analysis/` before compacting. Tool mappings: [`Codex`](skills/using-causal-powers/references/codex-tools.md) / [`OpenCode`](skills/using-causal-powers/references/opencode-tools.md) / [`Copilot`](skills/using-causal-powers/references/copilot-tools.md).
+On **Codex / OpenCode / Copilot** this file *is* your `AGENTS.md`: the references install as skills; flush `docs/analysis/` before compacting. Tool mappings: [`Codex`](docs/platforms/codex-tools.md) / [`OpenCode`](docs/platforms/opencode-tools.md) / [`Copilot`](docs/platforms/copilot-tools.md).

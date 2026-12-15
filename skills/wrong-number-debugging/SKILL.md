@@ -1,91 +1,56 @@
 ---
 name: wrong-number-debugging
-description: Use the moment a computed result looks wrong, surprising, suspicious, or "off" — a total that doesn't reconcile, revenue that tripled after a join, a mean that moved, a coefficient with the wrong sign, a count that's too high or too low, a metric that disagrees with another team's. Bisects the data pipeline to find the exact step where the number went bad, tracing provenance backward instead of guessing-and-patching. Use whenever the user says "this number looks wrong", "why is this so high", "these don't match", "the totals are off", "that can't be right", or when a `data-contracts` reconciliation fails — in R, Julia, Python, or Stata.
+description: How to bisect a pipeline to the step where a number went wrong, explain it, and fix it at that step.
+disable-model-invocation: true
 ---
 
-# Wrong-Number Debugging
+# Wrong-number debugging
 
-## Overview
+The rules:
 
-A surprising number is data trying to tell you something. The instinct is to patch it — add a `dropna`, a `distinct`, a filter — until it looks reasonable. That instinct is how a symptom gets hidden and the real bug ships. **Routing:** code THROWS or a test fails → `superpowers:systematic-debugging`. Code runs CLEAN but the number is wrong → this skill. Either way, a remedy that changes design/sample/spec is `analysis-checkpoints` territory, not a fix.
+- **No patch before a location.** A `distinct()`, a `drop_na()` or a filter added until the number looks reasonable hides the bug and ships it.
+- **Bisect.** Check the number at the middle of the pipeline; the half where it is already wrong holds the bug. A ten-step pipeline localizes in three or four looks.
+- **Compare against an independent count.** At each step the number is right or wrong relative to something computed another way: the raw file's total, the source's published count, a distinct count of IDs.
+- **Name the mechanism in one sentence before touching code.** "The join fanned out because `npi` repeats in the 2019 file." No sentence, no fix.
+- **Fix at the step, not at the output.** A dedup slapped on the final table leaves the bad step in place for the next output.
+- **A fix that changes the sample, the specification or the estimand is not a fix.** Winsorizing, dropping outliers, adding a control or restricting the sample is a design choice for the user.
+- **Say which seen numbers move.** A genuine bug fix that changes a result the user has already seen is reported with the old and new values before anything is built on it.
 
-**Core principle:** Locate the bug by bisecting the pipeline, not by guessing at fixes. The number is wrong *somewhere specific* — find where, then you'll know why.
+## Reproduce, then agree the route
 
-## Why analytics debugging is its own thing
+Pin the wrong number to a deterministic case: same input, same seed, same value. A number that changes between runs has hidden state (row order, an unseeded draw, an object left in memory), and that is the bug. Shrink to the fewest rows that still show it.
 
-In software a bug announces itself with a stack trace pointing near the cause. In analysis there is no trace — the pipeline ran clean, and the only signal you have is that the *output* is wrong. Work backward through the chain of joins, filters, groupings, and recodes, checking the number at each stage, until you find where it stopped being right. That stage contains the bug.
+When the bisection will take more than two looks, state the route in two to four lines (stages to check, in what order, where you start) and get a nod. The user often knows which source changed and reorders the search for free. The route is a diagnosis; any drop or merge it suggests comes back to the user.
 
-## The loop
+## Where to look
 
+Walk the pipeline and print the number after each step:
+
+- **After the load.** Already wrong here means the source or the extract, not the code.
+- **After each join.** The first suspect. A clean 2x or 3x inflation is a fan-out; a shortfall is an inner join or a key that did not match.
+- **After each filter.** A comparison on a column with `NA` drops those rows in R and keeps or drops them differently elsewhere.
+- **After each collapse.** Wrong grain, a sum over a fanned-out join, one value per unit picked from a panel.
+- **After each recode or type cast.** `"1,000"` parsed to `NA`; a stray level such as `"unknown"` or a trailing space.
+
+Other usual causes: units (dollars and cents, a percent stored as a share), a time zone or resample that duplicates a period, and surgery done upstream (the file was already sampled or filtered).
+
+```r
+nrow(df)
+df %>% count(npi, year) %>% filter(n > 1) %>% nrow()
+anti_join(a, b, by = c("npi", "year")) %>% count(year)
+table(df$category, useNA = "always")
+sum(df$claims); sum(raw$claims)
 ```
-REPRODUCE  →  LOCATE (bisect)  →  EXPLAIN  →  FIX AT THE SOURCE  →  RE-CONTRACT
-```
 
-1. **REPRODUCE** — Pin the wrong number down to a deterministic, minimal case. Same input, same seed, same result every time. If it's intermittent, you have hidden state (ordering, randomness, a mutated global) and *that* is the bug. Shrink to the smallest subset of rows that still shows it — debugging on 50 rows beats debugging on 50 million.
+## Restore or change
 
-   **Then state the diagnostic roadmap and get a quick nod before running scans.** A bisection is a multi-step plan — state it in 2–4 lines: the stages you'll check, in what order, where you'll start. *"Roadmap: (1) pull the flagged records, (2) check X, (3) scan the panel for the pattern, (4) trace how it's produced. Stays a diagnosis — any drop/merge comes back to you. Good, or reprioritize?"* Get agreement once, then execute autonomously — only re-stopping if a step turns into a design/sample/spec change. This is where the user's local knowledge reorders your search cheaply. Skip it for a one-or-two-step check.
+Before editing, answer one question: does this fix restore the analysis that was agreed, or change it?
 
-2. **LOCATE by bisection** — Execute the agreed roadmap. Walk the pipeline and check the number at each intermediate stage:
-   - What is the row count / total / value right after **load**? Is it already wrong? Then the bug is upstream — in the source or the extract, not your code.
-   - After each **join**? (Joins are the prime suspect — check row counts before and after every one.)
-   - After each **filter**? (Did a filter on a column with `NA`/`missing` silently drop rows you wanted? Null-aware filters surprise people in every language.)
-   - After each **group-by / aggregate**? (Wrong grain, double-counting, a `sum` over a fanned-out join.)
-   - After each **recode / type cast**? (A coercion turned `"1,000"` into `NA`, or strings into a factor with a surprise level.)
+- Restore: a key that should have been unique, a unit conversion, a broken date parse. Fix it at the step and report what was found.
+- Change: anything that alters who is in the sample or what is estimated. Bring the threat, the options with their numbers where already computed, and a recommendation to the user.
 
-   Binary-search it: check the middle of the chain. Wrong already? Bug is in the first half. Still right? Second half. A ten-step pipeline localizes in three or four checks.
+## Close it
 
-3. **EXPLAIN** — Once you've found the stage, explain *why* in one sentence before touching code. "The join fanned out because `customer_id` is not unique in the orders table." If you can't articulate the mechanism, you haven't found the bug yet — keep bisecting. A patch that merely makes the number *look* right is more dangerous than the obviously-wrong one it replaced — the bug is now hidden, not fixed.
+Leave a bare-expression check at the step that broke, of the kind that would have shown it, and confirm it shows the old failure when pointed at the broken version.
 
-4. **FIX AT THE SOURCE — but first answer the dividing question:** *am I restoring the analysis we agreed on, or changing it?* Answer it before you touch anything; the two branches are very different:
-   - **Data-bug fix** (restores the intended computation): the join fanned out, so dedup the right table or aggregate before joining; the units were wrong, so correct them; the date parse broke, so repair it. This returns the analysis to what was already agreed — **do it, then report what you found and fixed.** (Don't slap a `distinct()` on the final output to paper over tripled rows — fix the key, not the symptom.)
-   - **Analytical-design change** (changes what is being estimated): the bug is real, but the remedy would change the design, the spec, the sample, or the estimand. **This is not yours to do — STOP and route it through `analysis-checkpoints`.** Present the threat, the candidate remedies, and your recommendation, and let the user decide. Implementing the redesign and presenting it as "the fix" is exactly the behind-the-back decision to avoid.
-   - **The trap:** *winsorizing, dropping outliers, adding a control, or restricting the sample* feels like cleaning but is a **sample/spec change** — it belongs on the design side (STOP), not the data-bug side. And a genuine data-bug fix that nonetheless *moves a number the user has already seen* still gets surfaced before you build on it.
-
-5. **RE-CONTRACT** — Add a `data-contracts` check that would have caught this, and watch it bite on the broken version. A bug you found once should never silently return. (If the user approved a *redesign* in the branch above, the new spec re-enters at REPRODUCE — it's a new result to validate, not a closed bug.)
-
-## Trace provenance backward — the usual culprits
-
-The categories worth checking at each bisected stage are the same ones `data-contracts`' invariant catalog asserts and `result-verification`'s checklist reconciles — don't re-derive the list, bisect against it: **fan-out join** (totals inflated by a clean-ish 2×/3×; check row counts and key uniqueness), **vanishing rows** (an inner join or null-dropping filter silently discarded unmatched rows; anti-join to see what failed to match), **NA/missing poisoning**, **units/scale** (dollars vs. cents, ms vs. s), **wrong grain** (double-counting user-sessions as users), **surprise category level** (a stray `"unknown"`, mojibake, a trailing-space duplicate), **temporal** (a timezone shift or resample duplicating a period), and **upstream surgery** (the data was already sampled or filtered before it reached you).
-
-## Language cheat-sheet
-
-| Need | Python | R | Julia |
-|---|---|---|---|
-| Row count at a stage | `len(df)` / `df.shape[0]` | `nrow(df)` | `nrow(df)` |
-| See unmatched join keys | `merge(..., indicator=True)` then count | `anti_join(a, b)` | `antijoin(a, b, on=:id)` |
-| Count missing | `df.isna().sum()` | `colSums(is.na(df))` | `count(ismissing, col)` |
-| Distinct levels | `df.col.value_counts(dropna=False)` | `table(df$col, useNA="always")` | `countmap(col)` |
-| Key uniqueness | `df.id.is_unique` | `!any(duplicated(df$id))` | `allunique(df.id)` |
-
-## Red flags — STOP
-
-- Adding a `dropna` / `distinct` / `filter` to make a number look right, without knowing why it was wrong.
-- "It's probably just duplicates" — without having checked key uniqueness.
-- Debugging on the full dataset instead of shrinking to a minimal failing case.
-- Fixing the final output when the bug is three joins upstream.
-- Declaring it fixed without adding a check that bites on the old broken version.
-- **Changing the research design, spec, sample, or estimand to make a number behave — without surfacing it to the user as their decision (`analysis-checkpoints`).**
-
-## Common rationalizations
-
-| Excuse | Reality |
-|---|---|
-| "A `distinct()` makes it match, good enough." | If you don't know which rows were duplicated and why, you don't know what else that `distinct` is silently dropping. |
-| "It's a small discrepancy, probably rounding." | "Small" discrepancies are often a few leaking rows. Find the rows before you blame the floats. |
-| "I'll just rebuild the query from scratch." | You'll likely reintroduce the same bug. Localize it first; understand it; then rebuild if you must. |
-| "The number looks reasonable now." | "Looks reasonable" is the exact disguise a hidden bug wears. Reasonable ≠ reconciled. |
-
-## The Process
-
-1. **Reproduce minimally, then state the diagnostic roadmap (stages, order, where you start) and get a quick nod** — a real bisect is a multi-step plan the user should be able to reorder before you run scans; agree once, then execute autonomously. Name the mechanism in one sentence. No fix until you can.
-2. **Answer the dividing question** — restoring the agreed analysis, or changing it?
-3. **Data bug → fix at the source, then *invoke `data-contracts`*** to add the invariant that would have caught it and watch it bite on the broken version — never patch the symptom on the final output.
-4. **Design/sample/spec/estimand change → STOP and *invoke `analysis-checkpoints`*.** Present the threat, the candidate remedies, and your recommendation; do not smuggle a redesign in as a bug fix. An approved redesign re-enters at REPRODUCE as a new result to validate.
-5. **Log the lesson while the bisect is fresh** — one line to the project's `docs/LESSONS.md` (symptom, cause, the check that would have caught it; create the file if absent). You just paid for the exact failure class; thirty more seconds converts it into a standing check instead of a future re-bisect. If it would bite *any* analysis, propose folding it into the relevant skill (`result-verification` → "Capture what bit you" — skill edits need sign-off).
-
-## The bottom line
-
-```
-Wrong number  →  reproduced minimally, bisected to the stage, mechanism named, fixed at the source, check added
-Otherwise     →  a symptom patched and a bug still in the pipeline
-```
+Write one line to `docs/LESSONS.md`: the symptom, the cause, the check that would have caught it. Create the file if it does not exist. A lesson that would bite any project, stripped of this dataset, can be proposed to the user as a change to the plugin; never edit a skill on your own.

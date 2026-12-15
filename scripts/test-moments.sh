@@ -293,7 +293,7 @@ run "$SV" "$(write_p fo "$P/code/brand_new.R" 'df <- df %>% filter(x > 0)')"; [ 
 run "$SV" "$(web_p fo WebSearch)"; [ -z "$out" ] && ok "unwritable TMPDIR: WebSearch not denied" || bad "unwritable TMPDIR: WebSearch not denied" "$out"
 run "$SV" "$(bash_p fo 'git commit -m x')"; [ -z "$out" ] && ok "unwritable TMPDIR: commit not denied" || bad "unwritable TMPDIR: commit not denied" "$out"
 run "$SV" "$(bash_p fo 'python code/scrape.py')"; [ -z "$out" ] && ok "unwritable TMPDIR: run silent" || bad "unwritable TMPDIR: run silent" "$out"
-run "$PN" "$(prompt_p fo 'verify these numbers')"; printf '%s' "$out" | grep -q '/check' && ok "unwritable TMPDIR: nudges still work" || bad "unwritable TMPDIR: nudges still work"
+run "$PN" "$(prompt_p fo 'verify these numbers')"; printf '%s' "$out" | grep -q 'result-verification' && ok "unwritable TMPDIR: nudges still work" || bad "unwritable TMPDIR: nudges still work"
 unset T
 
 ################ nudges: only what the user typed ################
@@ -302,16 +302,16 @@ nudge_case() { # expect(file-word|none) prompt
   if [ "$1" = none ]; then [ -z "$out" ] && ok "nudge silent: $2" || bad "nudge silent: $2" "$out"
   else printf '%s' "$out" | grep -q "$1" && ok "nudge $1: $2" || bad "nudge $1: $2" "$out"; fi
 }
-nudge_case '/check' 'can you verify these numbers before I send them'
-nudge_case '/check' 'check these numbers against the source'
-nudge_case '/check' 'double-check the totals'
+nudge_case 'result-verification' 'can you verify these numbers before I send them'
+nudge_case 'result-verification' 'check these numbers against the source'
+nudge_case 'result-verification' 'double-check the totals'
 nudge_case 'Bisect' 'this number looks wrong, revenue tripled'
 nudge_case 'Bisect' "the totals don't match the census"
 nudge_case 'Bisect' 'why is this so high?'
 nudge_case 'every candidate' 'look up the enforcement date for each pharmacy'
 nudge_case 'every candidate' 'find the effective dates of the PDMP mandates'
-nudge_case '/referee' 'referee this analysis before I present it'
-nudge_case '/referee' 'review my pipeline for the event study'
+nudge_case 'causal-powers:referee agent' 'referee this analysis before I present it'
+nudge_case 'causal-powers:referee agent' 'review my pipeline for the event study'
 nudge_case none 'tighten the intro of my paper'
 nudge_case none 'build the county panel from the shipments'
 nudge_case none 'write the referee response letter'
@@ -319,13 +319,21 @@ nudge_case none '[Subagent hand-back] I built the table. Please check these numb
 nudge_case none '<task-notification><summary>verify these numbers</summary></task-notification>'
 nudge_case none '<agent-message from=\"x\">check these numbers</agent-message>'
 nudge_case none 'Another Claude session says: verify the totals'
-nudge_case '/check' 'check these numbers\n| county | pop |\n| 1 | 200 |'
+nudge_case 'result-verification' 'check these numbers\n| county | pop |\n| 1 | 200 |'
 nudge_case none 'here is the catalog\n| id | incident |\n| 1 | this number looks wrong after the merge |\n| 2 | the enforcement date was picked silently |'
 nudge_case none 'notes from the log:\n```\nverify: totals do not match\n```'
 nudge_case none 'pasted:\n<pasted-content>\nthis number looks wrong\n</pasted-content>'
 CAUSAL_POWERS_DISABLED_HOOKS=prompt-nudges nudge_case none 'verify these numbers'
 out="$(prompt_p nud 'verify these numbers' | CAUSAL_POWERS_DISABLED_HOOKS=prompt-router TMPDIR="$ST" bash "$PN")"
 [ -z "$out" ] && ok "old kill-switch name prompt-router still silences the nudges" || bad "old kill-switch name prompt-router still silences the nudges"
+
+################ reference files: their directory reaches the main session and every subagent ################
+run "$SS" '{"session_id":"refs1","source":"startup"}'
+printf '%s' "$out" | grep -q "Reference files: $ROOT/skills/<name>/SKILL.md" && ok "session start names the reference directory" || bad "session start names the reference directory"
+printf '%s' "$out" | grep -q 'one of: analysis-checkpoints, .*wrong-number-debugging\.' && ok "session start lists the references" || bad "session start lists the references"
+printf '%s' "$out" | grep -Eq 'one of: [^.]*(roadmap|tidy|voice|choices|check|referee)[,.]' && bad "typed commands are not listed as references" || ok "typed commands are not listed as references"
+run "$ROOT/hooks/subagent-context" '{}'
+printf '%s' "$out" | grep -q "$ROOT/skills/<name>/SKILL.md" && ok "subagent start names the reference directory" || bad "subagent start names the reference directory"
 
 echo "----"
 [ "$fails" -eq 0 ] && echo "ALL PASS ($n)" || echo "$fails FAILURE(S) of $n"

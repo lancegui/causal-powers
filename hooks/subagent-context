@@ -13,7 +13,11 @@ set -uo pipefail
 case ",${CAUSAL_POWERS_DISABLED_HOOKS:-}," in *",subagent-context,"*) exit 0 ;; esac
 
 # the rules live in hooks/text/subagent-rules.md; a missing file means stay silent
-context="$(cat "$(cd "$(dirname "$0")" && pwd)/text/subagent-rules.md" 2>/dev/null)" && [ -n "$context" ] || exit 0
+here="$(cd "$(dirname "$0")" && pwd)"
+context="$(cat "${here}/text/subagent-rules.md" 2>/dev/null)" && [ -n "$context" ] || exit 0
+# where the reference files are, so a subagent (the referee included) can read one by path
+root="$(cd "${here}/.." && pwd)"
+[ -d "${root}/skills" ] && context="${context}"$'\n\n'"Reference files, read by path when a task needs depth: ${root}/skills/<name>/SKILL.md (causal-identification, structural-estimation, predictive-modeling, descriptive-evidence, data-contracts, code-style, figure-craft)."
 
 escape_for_json() {
     local s="$1"

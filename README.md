@@ -39,92 +39,63 @@ Causal Powers therefore introduces no new methodology. It reorganizes these well
 - **Plans at two altitudes.** It pins the estimand before code (study altitude) *and* the small-step roadmap before a merge or a debug (task altitude) — the roadmap you approve first, not a dive.
 - **Measured, not asserted.** Ships hook unit tests, a planted-silent-failure benchmark and field evals. Most skill libraries can't tell you whether they actually help; this one is instrumented (`scripts/test-moments.sh`, `scripts/run-behavioral-eval.py`, `scripts/run-field-eval.py`).
 
-## The flow
+## How it is organized
 
-![Causal Powers flow: any data, analysis, or figure request goes to question-framing, which forks to descriptive, reduced-form, structural, or predictive work, through a written-plan approval gate, execution, data preparation and contracts, optional result verification, and review; craft, checkpoints, and debugging run alongside.](docs/flow.svg)
+Rules reach the model at fixed moments, through hooks, and not through skills it has to
+choose to load. Field evals showed the skills almost never loaded and changed little when
+they did; every measured change came from short texts delivered at a fixed event. So:
 
-*The whole flow runs on an **always-on layer** (a discipline card injected every session + a trigger router) that re-fires the right skill on every request. `analysis-craft` (minimal, surgical code), `code-style` (the author's script voice), and `analysis-checkpoints` (the human-in-the-loop guardrail) run alongside every step; `project-organization` keeps the repo legible and tidies before commit.*
+- **Always on**: a card of principles at session start (`hooks/session-context.md`).
+- **At the first new script**: the author's voice and econometric standards, as a one-time deny.
+- **At a run of code with new sample, construction or estimation choices**: a `referee`
+  subagent reads the scripts in the background and returns the few rows worth pressing.
+- **At the end of a turn**: the reply must carry a Choices I made table.
+- **Depth on demand**: short reference files, read by path when a task needs them.
+- **Typed by you**: six commands.
 
-## The skills
+## Commands
 
-| Skill | What it does | Software analog |
-|---|---|---|
-| `using-causal-powers` | Gateway: the creed, the map, and routing to the right skill | `using-superpowers` |
-| `question-framing` | Pin the estimand/metric, population, unit, and the decision — before code | `brainstorming` |
-| `descriptive-evidence` | Stylized facts, trends, summary-stats tables, distributions, and maps done honestly: fix comparability (real-vs-nominal, per-capita, weighting), run the composition check (a mix shift faking a within-group change; a count choropleth just maps population), show the distribution, keep the verb descriptive — the descriptive layer beneath the fork | (none — domain core) |
-| `pre-analysis-plan` | Lock hypotheses, primary spec, and robustness suite before seeing outcomes | spec-driven dev / `writing-plans` |
-| `analysis-state-management` | Maintain compact resumable state and an outcome-scoped regression registry: current result-family pointers stay small while recoverable data, code, models, and history live in one archive | `planning-with-files` |
-| `data-contracts` | Invariants, join-cardinality checks, totals reconciliation, frozen baselines — the **checker** | `test-driven-development` |
-| `data-preparation` | Owns the data ingest & cleaning **phase** (the heaviest one): ingest→clean→join→dedup→recode→reconcile as a phased YAML checklist with a decisions ledger; the **doer** that *calls* `data-contracts` per step and routes consequential cleaning choices to `analysis-checkpoints` | `writing-plans` (for the cleaning phase) |
-| `analysis-craft` | Minimum analysis that answers the question; surgical edits to notebooks/pipelines | Karpathy: simplicity + surgical |
-| `code-style` | The author's script voice for new R/Julia/Python files: flat lab-notebook scripts, short reassigned dplyr pipes, Julia as the paper's equations, Python without `main()`, the house parallel shapes (foreach, threads + SharedVector, `@everywhere` + pmap); nine default-on one-line improvements (explicit join keys, forward-slash paths, seed before draws, …) | (none — author-specific) |
-| `figure-craft` | Presentation-ready figures in any language (R/ggplot2, Python/matplotlib, Julia/Makie): clean theme + colorblind-safe Paul-Tol palette, 16.5pt fonts, no y-label (title carries it), B&W-legible (shape/linetype redundancy), right geom (dots for estimates, lines for series, stacks for composition), dashed treatment line for DiD, mandatory visual self-check, at most 1-2 enhancing annotations, metadata in LaTeX notes, saved to `results/figures/` at 5×3 in | (none — domain core) |
-| `analysis-checkpoints` | Stop and ask before changing design/sample/spec/estimand; loop toward the agreed goal, never redefine it | superpowers review gates |
-| `executing-analysis-plans` | Drive an approved plan: sequential spine validated in order, independent specs/designs fanned out to parallel subagents | `executing-plans` / `subagent-driven-development` |
-| `wrong-number-debugging` | Bisect the pipeline to the step where the number went bad | `systematic-debugging` |
-| `result-verification` | On direct request, reconcile and reproduce results from a clean state and confirm the approved checks | `verification-before-completion` |
-| `causal-identification` | State and test identification assumptions; run mandatory design diagnostics and the user-approved robustness shortlist — the reduced-form workflow | (none — domain core) |
-| `structural-estimation` | Estimate model primitives for counterfactuals the data can't contain: write the model card and get approval, prove recovery by Monte Carlo, derive analytical gradients group-by-group, re-solve equilibrium one scenario per mechanism — the structural workflow | (none — domain core) |
-| `predictive-modeling` | Predict, score, rank, or flag outcomes: gated Prediction Spec, leakage-safe evaluation, deployment-matched splits, and a hard prediction-is-not-causation line — the predictive workflow | (none — domain core) |
-| `analysis-review` | Review an analysis for silent-failure classes; verify review feedback | `requesting`/`receiving-code-review` |
-| `project-organization` | Paper-centric research-repo structure (pipeline stages × subject subfolders, `data/{raw,intermediate,output}`), standardized naming, gitignore the scratch; enforced throughout and tidied before git | (none — research-specific) |
+| Command | What it does |
+|---|---|
+| `/causal-powers:roadmap` | Agree a short numbered plan for a task, with its open choices as one grid, before anything runs |
+| `/causal-powers:referee` | Referee read of the whole pipeline behind a headline number |
+| `/causal-powers:choices` | The Choices I made table for the work so far, read from the scripts that ran |
+| `/causal-powers:check` | Verify numbers: reconcile to source, reproduce from a clean session, match text to exhibits. Runs only when you ask |
+| `/causal-powers:voice` | Rewrite a script into the author's voice without changing what it computes |
+| `/causal-powers:tidy` | Survey the repo, propose moves and renames, then offer a local commit |
 
-Two cross-cutting **craft principles** — *goal-driven execution* (a data contract
-is a success criterion; loop until verified) and *think before coding* (surface
-tradeoffs, don't assume) — run through the gateway and every skill. The craft
-principles are adapted from
-[Andrej Karpathy's notes](https://github.com/multica-ai/andrej-karpathy-skills)
-on how LLMs over-assume and overcomplicate, translated to data work.
+## Reference files
 
-The family also carries **economic judgment**, not just process hygiene: form a
-prior on sign, magnitude, and mechanism before the data (`question-framing`);
-read every estimate in interpretable units and judge economic — not just
-statistical — significance, plausibility, and fit with the literature
-(`result-verification`); and start every causal study from "what's your
-experiment?", watching for bad controls (`causal-identification`); and, when the
-question lives outside the data, go structural deliberately — justify it over
-reduced form, name what identifies each primitive, prove the estimator recovers
-truth before trusting it, and re-solve equilibrium for every counterfactual
-(`structural-estimation`); and, when the goal is to predict, score, rank, or
-flag, route to the predictive workflow — gated spec, leakage-safe eval,
-deployment-matched splits, and never claim causation from a predictive model
-(`predictive-modeling`); and, when the deliverable is simply a faithful picture
-of the data, describe it honestly — deflate before comparing, decompose a moving
-aggregate into within-vs-between, map rates not raw counts, and let a stylized
-fact *motivate* the causal question rather than answer it (`descriptive-evidence`).
-The target is a senior microeconomist's instincts — descriptive, reduced-form,
-structural, *and* predictive — not a careful RA's checklist.
+Each is `skills/<name>/SKILL.md`, at most 1,500 words, with its rules in the first 200. Two
+stay model-invocable (`descriptive-evidence`, `figure-craft`); the rest load only by path or
+when you type `/causal-powers:<name>`.
 
-### Regression iteration without result drift
+| Reference | What it holds |
+|---|---|
+| `analysis-checkpoints` | What the model may decide alone and what goes to the user; restoring fixes; scope of a decision; batch runs |
+| `analysis-review` | How to take review feedback; the review itself is the `referee` agent |
+| `analysis-state-management` | The `docs/analysis/` records, resume and compaction, the opt-in regression registry |
+| `causal-identification` | Order of work for difference-in-differences, the always-ask list, per-design diagnostics, presenting a design |
+| `code-style` | The script voice in depth: R, Julia, Python, the parallel shapes, default-on improvements |
+| `data-contracts` | Checks at data boundaries: the NA map, the join protocol, the check budget, the phase golden |
+| `descriptive-evidence` | Comparability, the composition check, rates not counts, Table 1 |
+| `figure-craft` | House theme and palette, black-and-white legibility, size and fonts, event-study plots, checking the PDF |
+| `pre-analysis-plan` | What a plan locks before outcomes are seen; confirmatory and exploratory in the write-up |
+| `predictive-modeling` | The Prediction Spec, deployment-matched splits, leakage checks, baseline first |
+| `project-organization` | Folder layout, naming, tracked and ignored files, local commits at phase boundaries |
+| `result-verification` | The three verification passes; only on request |
+| `structural-estimation` | The model card, per-parameter identification, recovery at the estimate, counterfactuals that re-solve equilibrium |
+| `wrong-number-debugging` | Bisecting a pipeline to the step where a number went wrong |
 
-For helper-mediated R/`fixest` work, a successful regression updates its
-current entry immediately under the relevant **outcome** and **result family**
-(main DiD, regional effects, state-trend alternative, and so on). Main and
-supporting results can remain current together; replacing one does not move the
-others.
+Retired in the reorganization: `using-causal-powers`, `question-framing`,
+`executing-analysis-plans`, `data-preparation`, `analysis-craft`. Their content that was the
+author's own moved into the roadmap command and the references above; the rest is in git
+history. `scripts/lint-plugin.sh` holds the whole of `skills/` under 18,000 words.
 
-Small projects create two bookkeeping files: a concise
-`docs/analysis/results.yaml` current view and one consolidated
-`results-archive.rds`. The archive retains the coefficient table, N, the
-standard-error type, the build file's path and hash, the hash and row count of
-the frame the model saw, the source code content, and the predecessor needed to
-rerun an older result. It stores neither the data nor the model object. Failed
-runs leave current untouched, experimental alternatives do not replace main,
-and identical reruns add no history. Shared data-build provenance is recorded
-once. See the
-[result-registry reference](skills/analysis-state-management/references/result-registry.md)
-for the API and recovery example.
+## The hook layer and the agent
 
-This coupling currently covers the supplied R helper and requires `fixest`,
-`yaml`, `digest`, and `jsonlite`. Direct estimator or output writes and
-other languages are not intercepted.
-
-## Beyond skills: always-on layer + agents
-
-Skills are *triggered* — but triggering is fallible, and some discipline must hold
-*every* time. So (inspired by [ECC](https://github.com/affaan-m/ecc)'s layered
-model and superpowers' own hook) the plugin ships a **hook layer** that keeps the
-discipline present, makes the chain *fire* reliably, and makes long work resumable:
+Inspired by [ECC](https://github.com/affaan-m/ecc)'s layered model and superpowers' own
+hook, the hooks carry the rules and make long work resumable:
 
 - **A SessionStart always-on block** (`hooks/session-start`) — the creed, the
   never-change-the-goal-behind-the-user's-back rule, the
@@ -143,9 +114,9 @@ discipline present, makes the chain *fire* reliably, and makes long work resumab
   structural models. A default, not a rule — stated in the plan so you can
   redirect, never silently switched, and overridable per project
   (`docs/LESSONS.md`) or per user (memory).
-- **Trigger + chain-enforcement hooks** that turn the family from a *map* into a
-  *flow that propels*. Every skill ends with an imperative `When to Use` decision
-  graph + `The Process` that invokes the next skill; the hooks back that up. `hooks/prompt-nudges` (`UserPromptSubmit`) adds a
+- **Hooks at the moments a choice is made.** `hooks/session-start` and
+  `hooks/subagent-context` also name the directory of the reference files, so the
+  main model, a subagent or the referee can read one by path. `hooks/prompt-nudges` (`UserPromptSubmit`) adds a
   short rule when the user's own words ask to check numbers, say a number looks
   wrong, look up a date, or want a referee read; it ignores agent traffic and
   pasted blocks. When analysis code with sample, construction or estimation
@@ -173,10 +144,9 @@ discipline present, makes the chain *fire* reliably, and makes long work resumab
   referee would: checks them against `docs/LESSONS.md`, looks up facts in the
   data, and returns at most five choices or silent defects to ask about, fix or
   disclose; it never recomputes the result or runs robustness).
-- **Lessons-capture** (`docs/LESSONS.md`): a manual, no-machinery `/evolve` —
-  `wrong-number-debugging`, `analysis-review`, and `result-verification` each end
-  by logging the failure class that bit, and general lessons fold back into the
-  skills.
+- **Lessons-capture** (`docs/LESSONS.md`): the project's record of failures and of
+  choices the user settled. The referee reads it on every audit, so a settled choice
+  is not raised again.
 - **Evals that measure both halves** (`evals/`, `scripts/`). *Does it fire?*
   `scripts/test-moments.sh` runs real-shaped payloads through the hooks
   (should-fire and shouldn't-fire lists for every choice pattern, card and
@@ -197,7 +167,7 @@ discipline present, makes the chain *fire* reliably, and makes long work resumab
   or **[Codex](https://developers.openai.com/codex/skills)** / **[OpenCode](https://opencode.ai)** /
   any agent that reads `SKILL.md` skills + `AGENTS.md` (see [On Codex](#on-codex-and-other-agents)
   and [On OpenCode](#on-opencode) below).
-- The hooks (the always-on block, the trigger router, and the
+- The hooks (the always-on block, the prompt nudges, and the
   `docs/analysis` resumability hook) need **Claude Code v2.1+**, which auto-loads
   `hooks/hooks.json` from installed plugins. Everything else (skills, agents) works
   on any plugin-capable version.
@@ -242,7 +212,7 @@ The skills are plain `SKILL.md` files with `name` + `description` frontmatter �
 repo: a Codex manifest (`.codex-plugin/plugin.json`), an `AGENTS.md` that carries
 the always-on discipline (Codex has no SessionStart hook; it's a real file, kept
 byte-identical to `hooks/session-context.md` by a CI check), and a tool-mapping
-reference ([`skills/using-causal-powers/references/codex-tools.md`](skills/using-causal-powers/references/codex-tools.md)).
+reference ([`docs/platforms/codex-tools.md`](docs/platforms/codex-tools.md)).
 
 ### Built-in installer (copy-paste)
 
@@ -271,14 +241,14 @@ and `/plugins` directory also work — see the
 [Codex plugins docs](https://developers.openai.com/codex/plugins) — but you'd then
 add `AGENTS.md` to your project root yourself for the always-on discipline.)
 
-**What changes on Codex:** the `hooks/` (always-on injection, trigger router,
+**What changes on Codex:** the `hooks/` (always-on injection, prompt nudges,
 `docs/analysis` resumability) are Claude-Code-only. On Codex the
 discipline lives in `AGENTS.md`, skills trigger off their descriptions natively,
 the subagent fan-out uses `spawn_agent` (or degrades to inline — enable
 `[features] multi_agent = true` in `~/.codex/config.toml`), and you maintain
 `docs/analysis/index.yaml` plus its named records yourself (flush them before
 compacting). Full mapping in
-[`codex-tools.md`](skills/using-causal-powers/references/codex-tools.md).
+[`codex-tools.md`](docs/platforms/codex-tools.md).
 
 ## On OpenCode
 
@@ -307,13 +277,13 @@ discipline lives in `AGENTS.md`, skills trigger off their descriptions natively
 (exposed through OpenCode's `skill` tool), the subagent fan-out uses the `task`
 tool (or degrades to inline), and you maintain `docs/analysis/index.yaml` plus
 its named records yourself. Full mapping in
-[`opencode-tools.md`](skills/using-causal-powers/references/opencode-tools.md).
+[`opencode-tools.md`](docs/platforms/opencode-tools.md).
 
 ## How it's organized
 
 ```
 causal-powers/
-├── skills/        # the 18 disciplines; plain SKILL.md — also Codex-native
+├── skills/        # 14 reference files and 6 typed commands; plain SKILL.md — also Codex-native
 ├── agents/        # referee
 ├── hooks/         # Claude Code: always-on card, write/run hook, Stop gate, prompt nudges, plan resumability; texts in hooks/text/
 ├── evals/         # behavioral/ (planted-silent-failure benchmark) · field/ (field evals on realistic requests)

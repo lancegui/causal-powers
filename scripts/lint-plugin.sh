@@ -4,7 +4,9 @@
 # a fenced code block with three or more stopifnot(; a line with |> (R advice).
 # A rule that has to name a phrase in order to ban it goes in scripts/lint-allow.txt, one
 # "path:pattern  # reason" per line; a hit is allowed when its path matches and the pattern is in the line.
-# WARN (exit 0) on any sentence of 8+ words that appears in two source files.
+# FAIL on any sentence of 8+ words that appears in two source files; on a skills/ markdown file over
+# 1,500 words or naming a retired skill or agent; on a SKILL.md whose disable-model-invocation flag is
+# wrong (true everywhere except descriptive-evidence and figure-craft); on skills/ over 18,000 words.
 # Run: bash scripts/lint-plugin.sh   (exit 0 = no failures)
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -26,7 +28,7 @@ for raw in open("scripts/lint-allow.txt", encoding="utf-8"):
     allow.append((path, pat, [False]))
 
 files = []
-for top in ("hooks", "skills"):
+for top in ("hooks", "skills", "agents"):
     for d, _, names in os.walk(top):
         for n in sorted(names):
             p = os.path.join(d, n)
@@ -76,20 +78,52 @@ for path, pat, used in allow:
     if not used[0]:
         print(f"note  unused allowlist entry: {path}:{pat}")
 
-# duplicate sentences (warn only until step 6)
+# duplicate sentences: a rule lives in one file
 seen = {}
 for p, text in files:
+    # prose only: hook scripts share shell boilerplate by design
+    if not (p.endswith(".md") or p.startswith("hooks/text/")):
+        continue
     # a blank line, a list item, a heading or a table row also ends a sentence; wrapped lines do not
     blocks = re.split(r"\n\s*\n|\n(?=\s*(?:[-*+|#]|\d+\.)\s)", text)
     for s in (x for b in blocks for x in re.split(r"(?<=[.!?])\s+", re.sub(r"\s+", " ", b))):
         s = s.strip(" -*>#`\"'").lower()
-        if len(s.split()) >= 8:
+        if len(re.findall(r"[a-z]{2,}", s)) >= 8:
             seen.setdefault(s, set()).add(p)
 dups = sorted((s, sorted(ps)) for s, ps in seen.items() if len(ps) > 1)
 for s, ps in dups:
-    print(f"WARN  duplicate sentence in {', '.join(ps)}: {s[:140]}")
+    fails += 1
+    print(f"FAIL  duplicate sentence in {', '.join(ps)}: {s[:140]}")
+
+# reference files: short enough to be read whole, and not offered to the model as skills
+INVOCABLE = {"descriptive-evidence", "figure-craft"}
+RETIRED = ("using-causal-powers", "question-framing", "executing-analysis-plans",
+           "data-preparation", "analysis-craft", "analysis-reviewer", "robustness-runner")
+total = 0
+for p, text in files:
+    if not p.startswith("skills/") or not p.endswith(".md"):
+        continue
+    n = len(text.split())
+    total += n
+    if n > 1500:
+        fails += 1
+        print(f"FAIL  {p}: {n} words (cap 1500)")
+    for name in RETIRED:
+        if name in text:
+            fails += 1
+            print(f"FAIL  {p}: names retired {name}")
+    if os.path.basename(p) == "SKILL.md":
+        skill = p.split("/")[1]
+        head = text.split("---")[1] if text.startswith("---") else ""
+        hidden = re.search(r"^disable-model-invocation:\s*true\s*$", head, re.M) is not None
+        if hidden == (skill in INVOCABLE):
+            fails += 1
+            print(f"FAIL  {p}: disable-model-invocation must be {'absent' if skill in INVOCABLE else 'true'}")
+if total > 18000:
+    fails += 1
+    print(f"FAIL  skills/: {total} words in all (cap 18000)")
 
 print("----")
-print(f"{fails} failure(s), {len(dups)} duplicate-sentence warning(s)")
+print(f"{fails} failure(s); skills/ holds {total} words")
 sys.exit(1 if fails else 0)
 PY

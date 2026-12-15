@@ -74,7 +74,7 @@ deliberate; it is the guard against "I already have the context."
 But **no harness dedups skill loads for you by default** — on OpenCode (as on
 Claude Code) the `skill` tool will happily re-inject a skill's **full body** every
 time you call it. The failure mode (measured in real sessions): the orchestrator
-reloads `using-causal-powers` / `question-framing` **15–19 times in one session**,
+reloaded the routing skills **15–19 times in one session** (they were later retired),
 ~1–2% of total input tokens re-injecting text already on screen — pure token churn
 dressed up as discipline.
 
