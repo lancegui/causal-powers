@@ -173,6 +173,20 @@ run "$SV" "$(write_p voice2 "$P/code/report.Rmd" 'x <- 1')"
 printf '%s' "$out" | grep -q "R voice" && ok ".Rmd gets the R voice" || bad ".Rmd gets the R voice" "$out"
 printf '%s' "$out" | grep -q "temp dir" && ok "the R voice carries the figure line" || bad "the R voice carries the figure line"
 
+################ the author's standards: in the first-script deny for R and Julia only ################
+for ext in R jl py; do
+  run "$SV" "$(write_p "std-$ext" "$P/code/std_new.$ext" 'x <- 1')"
+  if [ "$ext" = py ]; then
+    denied && ! printf '%s' "$out" | grep -q "BJS imputation" && ok "first new .py deny has no standards" || bad "first new .py deny has no standards" "$out"
+  else
+    denied && printf '%s' "$out" | grep -q "BJS imputation" && ok "first new .$ext deny carries the standards" || bad "first new .$ext deny carries the standards"
+  fi
+done
+for i in 1 2 3 4 5 6 7 8 9 10; do run "$SV" "$(write_p std-rem "$P/code/a.R" "x <- $i")"; done
+printf '%s' "$out" | grep -q "reminder" && ! printf '%s' "$out" | grep -q "BJS imputation" && ok "the 10th-write reminder has no standards" || bad "the 10th-write reminder has no standards" "$out"
+run "$SV" "$(write_p std-edit "$P/code/a.R" 'x <- 1')"
+printf '%s' "$out" | grep -q "BJS imputation" && bad "edit-time voice context has no standards" || ok "edit-time voice context has no standards"
+
 ################ cards: acquisition and commit, once per epoch, never twice per call ################
 S=card1
 run "$SV" "$(web_p $S WebSearch)"; denied && ok "first WebSearch denied with the acquisition card" || bad "first WebSearch denied with the acquisition card"

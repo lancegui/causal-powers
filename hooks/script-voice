@@ -176,7 +176,10 @@ elif [ "$first" = 0 ]; then
   out="$(context "${reminder} ${choices}")"
 elif [ "$tool" = "Write" ] && [ ! -e "$path" ]; then
   # denied: the write does not happen, so its choice lines are recorded on the rewrite
-  deny "Causal Powers: before the first new ${lang} script of this session, write it in the author's voice, not yours. ${voice} ${choices} Rewrite the file in this voice and write it again; this notice appears once per session."
+  # R and Julia also get the author's econometric standards (missing file: the deny goes out without them)
+  standards=""
+  [ "$lang" != python ] && standards="$(cat "${text_dir}/author-standards.md" 2>/dev/null)"
+  deny "Causal Powers: before the first new ${lang} script of this session, write it in the author's voice, not yours. ${voice}${standards:+ ${standards}} ${choices} Rewrite the file in this voice and write it again; this notice appears once per session."
   exit 0
 else
   out="$(context "Causal Powers: ${voice} If this file was written by the author, its own style wins over this summary. ${choices}")"
