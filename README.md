@@ -161,13 +161,13 @@ causal-powers/
 ├── skills/           # 14 reference files and 6 typed commands
 ├── evals/            # behavioral/ (planted silent failures) and field/ (realistic requests)
 ├── scripts/          # hook tests, budgets, lint, eval runners, install-codex.sh
-├── docs/             # LESSONS.md template, platform notes, dated design and measurement notes
+├── docs/             # LESSONS.md template, platform notes, the flow picture
 ├── AGENTS.md         # the card, for agents that read AGENTS.md (a link to hooks/session-context.md)
 ├── .claude-plugin/   # Claude Code plugin and marketplace manifests
 └── .codex-plugin/    # Codex plugin manifest
 ```
 
-The notes under `docs/` and `docs/plans/` are dated records of how the design got here. Where one disagrees with this README, the README and the code are current. Release history: [`CHANGELOG.md`](CHANGELOG.md).
+Release history: [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Contributing and feedback
 

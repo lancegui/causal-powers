@@ -51,13 +51,15 @@ New in this release:
   decision; one arm adds a `decided_by` field. One Opus run per arm: both
   flagged the rule before building, so the field was not added to the schema.
 - 235 hook cases in `scripts/test-moments.sh` (was 231).
+- **Build notes left the repository.** Plans, design specs and dated
+  measurement notes are kept locally. `docs/` now publishes only the
+  `LESSONS.md` template, the platform notes and the flow picture.
 
 ## 0.36.0 — rules at fixed moments; skills become reference files (2026-12-15)
 
 Field evals showed the skills loaded in about 3 of 124 sessions and changed
 little when they did; every measured change came from short texts a hook
 delivered at a fixed event. This release reorganizes the plugin around that.
-Plan and evidence: `docs/plans/2026-12-14-reorg-execution-plan.md`.
 
 - **Skills are reference files.** `skills/` goes from 19 skills and about
   62,000 words to 14 references and 6 commands, about 17,000 words. Each
