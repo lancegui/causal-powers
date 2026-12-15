@@ -335,6 +335,21 @@ printf '%s' "$out" | grep -q 'standing answers' && ok "the card carries the auth
 run "$ROOT/hooks/subagent-context" '{}'
 printf '%s' "$out" | grep -q "$ROOT/skills/<name>/SKILL.md" && ok "subagent start names the reference directory" || bad "subagent start names the reference directory"
 
+################ version notice: only when the published version is newer than the loaded one ################
+# a copy of the hook beside a plugin.json at 0.9.0, and a fresh cache file so no fetch is made
+VP="$WORK/vplugin"; VT="$WORK/vstate"; mkdir -p "$VP/hooks" "$VP/.claude-plugin" "$VT"
+cp "$SS" "$ROOT/hooks/session-context.md" "$VP/hooks/"
+printf '{"name": "causal-powers", "version": "0.9.0"}\n' > "$VP/.claude-plugin/plugin.json"
+notice() { # $1 published version
+  printf '%s\n' "$1" > "$VT/causal-powers-remote-version"
+  T="$VT" run "$VP/hooks/session-start" '{"session_id":"ver1","source":"startup"}'
+  printf '%s' "$out" | grep -q 'Plugin stale'
+}
+notice "1.0.0" && ok "version notice: published is newer" || bad "version notice: published is newer"
+notice "0.10.0" && ok "version notice: fields compare as numbers (0.10.0 is newer than 0.9.0)" || bad "version notice: fields compare as numbers"
+notice "0.9.0" && bad "version notice: silent when equal" || ok "version notice: silent when equal"
+notice "0.8.5" && bad "version notice: silent when the loaded copy is ahead" || ok "version notice: silent when the loaded copy is ahead"
+
 echo "----"
 [ "$fails" -eq 0 ] && echo "ALL PASS ($n)" || echo "$fails FAILURE(S) of $n"
 exit "$fails"

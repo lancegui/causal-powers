@@ -1,6 +1,6 @@
 {
   "name": "causal-powers",
-  "version": "0.36.0",
+  "version": "1.0.0",
   "description": "Econometrics and data-analysis discipline delivered at the moments choices are made: an always-on card of principles, the author's script voice before the first script, a referee subagent that reads code with new sample, construction or estimation choices, a Choices I made table on every result, typed commands (roadmap, referee, choices, check, voice, tidy), and short reference files for causal identification, structural estimation, prediction, descriptive evidence, data checks and figures. R, Julia, and Python.",
   "author": {
     "name": "Lance Gui",
@@ -28,8 +28,8 @@
   "skills": "./skills/",
   "interface": {
     "displayName": "Causal Powers",
-    "shortDescription": "Rigor for data analysis, causal inference & econometrics — make silent failures loud",
-    "longDescription": "Guides analytical work through question framing, data preparation, data contracts, pre-analysis plans, causal identification, structural estimation, bounded robust execution, and verification — catching the silent bugs that run clean and hand you a confident, wrong answer. Reduced-form and structural workflows for R, Julia, and Python.",
+    "shortDescription": "An economist's discipline for data analysis: ask before an open choice, show every choice made",
+    "longDescription": "A card of principles for data analysis, causal inference and econometrics, with short reference files (causal identification, structural estimation, prediction, descriptive evidence, data checks, figures, script voice) and six commands (roadmap, referee, choices, check, voice, tidy). The agent asks before using a choice a referee would question and reports every choice its code made. R, Julia and Python. The hooks that deliver these rules at fixed moments run on Claude Code only.",
     "developerName": "Lance Gui",
     "category": "Data & Analytics",
     "capabilities": [
@@ -38,8 +38,8 @@
       "Write"
     ],
     "defaultPrompt": [
-      "Help me frame this analysis before I touch the data.",
-      "Clean and build the dataset for this study, then plan the estimation."
+      "$roadmap merge these two sources and build the outcome panel",
+      "$referee the pipeline behind the headline estimate"
     ],
     "websiteURL": "https://github.com/lancegui/causal-powers"
   }

@@ -2,6 +2,56 @@
 
 All notable changes to Causal Powers. Versions follow the plugin manifest.
 
+## 1.0.0 — first stable release (2026-12-15)
+
+The design is settled: each rule reaches the model at a fixed moment, through a
+hook; a referee agent reads code that holds new choices; every reply that ships
+a number carries a Choices I made table; depth is in short reference files read
+by path. 0.36.0 was developed on a branch and never published, so this is the
+release that brings it to `main`. An install at 0.35.0 or earlier gets
+everything under 0.36.0 below as well.
+
+Coming from 0.35.0 or earlier:
+
+- Skills no longer trigger. 14 are reference files, 6 are commands you type
+  (`/causal-powers:roadmap`, `:referee`, `:choices`, `:check`, `:voice`,
+  `:tidy`). `using-causal-powers`, `question-framing`,
+  `executing-analysis-plans`, `data-preparation` and `analysis-craft` are gone,
+  as are the `analysis-reviewer` and `robustness-runner` agents.
+- The first new script in each language is refused once, with the script voice
+  and the standards as the reason; the retry passes.
+- Inline analysis code that reads data or holds a choice is refused; it goes in
+  a script file.
+- A reply after analysis code is held once if it has no Choices I made table,
+  or if the referee was requested and has not reported.
+- `CAUSAL_POWERS_DISABLED_HOOKS` still turns any hook off by name.
+
+New in this release:
+
+- **README rewritten** for the hook-based design: what a session looks like,
+  the table of moments, the author's standards and where to change them, what
+  carries over to other agents, and the evidence with its limits.
+- **`docs/flow.svg` redrawn**: the moments, what reaches the model at each, and
+  the hook that delivers it.
+- **Platform notes rewritten** (`docs/platforms/`): for Codex, OpenCode and
+  Copilot, what the installer puts where, what carries over, and what to do by
+  hand for each rule a hook delivers on Claude Code.
+- **Codex and OpenCode installer.** The managed `AGENTS.md` block ends with the
+  absolute path of the installed skills directory, as `session-start` does on
+  Claude Code, and the closing message points to the platform note in the
+  clone. It named a retired skill before.
+- **Codex manifest** describes the current plugin and its commands.
+- **Version notice fixed.** `session-start` said "plugin stale" whenever the
+  loaded and published versions differed, so a copy ahead of `main` was told to
+  update to an older one. It now speaks only when the published version is the
+  newer one, comparing fields as numbers.
+- **Field eval: an agent-written rule in the ledger**
+  (`evals/field/hidden-choice`, cells `agent-rule` and `agent-rule-marked`). A
+  previous agent's inferred exclusion sits in `decisions.yaml` as a global
+  decision; one arm adds a `decided_by` field. One Opus run per arm: both
+  flagged the rule before building, so the field was not added to the schema.
+- 235 hook cases in `scripts/test-moments.sh` (was 231).
+
 ## 0.36.0 — rules at fixed moments; skills become reference files (2026-12-15)
 
 Field evals showed the skills loaded in about 3 of 124 sessions and changed

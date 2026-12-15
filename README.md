@@ -1,83 +1,98 @@
 # Causal Powers
 
-**Superpowers for data analytics, causal inference, and econometrics.**
+**An economist's discipline for data analysis, causal inference and econometrics, delivered to the model at the moment a choice is made.**
 
-A Claude Code skill family that adapts the *discipline* of
-[superpowers](https://github.com/obra/superpowers), whose name it borrows in
-homage, to the failure modes specific to data work. In software the dangerous bug
-is loud: a stack trace points near its cause. In empirical work it is **silent** —
-the code runs clean and returns a confident, wrong answer. These skills make that
-failure visible before it reaches a result.
+A plugin for [Claude Code](https://docs.claude.com/en/docs/claude-code), in R, Julia and Python. The name is a homage to [superpowers](https://github.com/obra/superpowers).
 
-> A number you computed but never validated is a guess wearing a lab coat.
+In software the dangerous bug is loud: a stack trace points near its cause. In empirical work it is silent. The code runs clean and returns a confident, wrong number: a join fans out and revenue triples, a filter chosen for one figure leaks into the next table, a missing quarter becomes a zero. And the choices that move a headline (who is in the sample, how a measure is built, what is compared) get made by the agent on the way through and reported as settled.
 
-## What makes it different
+Causal Powers does two things about that. It makes the agent **ask before it uses an open choice** that a referee would question, and it makes every reply that ships a number **show every choice the code made**, defaults included.
 
-1. **Economic framing of mature, proven skills.** It adapts the disciplines proven in software engineering — contract-checked transforms, systematic debugging, specification before code, independent review — to the silent failures and judgment calls of empirical microeconomics.
-2. **It grows into your data's domain.** Each iteration records what went wrong in a given project and surfaces it the next time the same step recurs, so the discipline grows more attuned to that dataset over time. The shared skills stay general; what accumulates is the project's own record of past mistakes.
-3. **Built for day-to-day research, not one-shot answers.** Empirical projects run for weeks across many sessions. A small `docs/analysis/` state folder keeps current phase, decisions, artifacts, runs, and handoffs on disk, so it survives `/clear`, automatic compaction, and interruption without forcing every fresh session to reread one giant plan.
-4. **Regression results stay current by construction.** The R/`fixest` helper fits, saves, and advances the matching outcome/result-family pointer in one call, while retaining the prior data, code, and result for recovery.
+![The flow: each rule arrives at the moment its choice is made](docs/flow.svg)
 
-## Motivation
+## What you see in a session
 
-The most carefully designed agent skills today are built for **software engineering**, yet their organizing ideas are not specific to software:
+- **A roadmap before a multi-step task.** A short numbered plan, with the open choices in one grid (options, what each does to the headline, a recommendation), agreed before anything runs.
+- **Questions where the choice is yours.** The comparison group, dropped rows, weights, the event date, controls that could respond to treatment, a missing row versus a zero. Each comes with numbers under the alternatives.
+- **Scripts in a lab-notebook voice.** Flat, top to bottom, explicit join keys, bare checks at each load and join, no assert batteries.
+- **A referee read.** When code with new sample, construction or estimation choices runs, a `referee` agent reads the scripts in the background and returns at most five rows to ask about, fix or disclose.
+- **A Choices I made table** under every result:
 
-- **Goal-driven execution** — state the success criterion, then loop until it is met; evidence before assertion ([superpowers](https://github.com/obra/superpowers); [Karpathy's notes](https://github.com/multica-ai/andrej-karpathy-skills)).
-- **Human-in-the-loop gates** — surface a consequential decision for the user rather than settle it silently ([superpowers](https://github.com/obra/superpowers)).
-- **Evolving** — skills that sharpen each time they run, recording what failed and folding it back in ([ECC](https://github.com/affaan-m/ecc)).
-- **Planning** — a written plan that persists across sessions and resumes cleanly, treating the disk as working memory ([planning-with-files](https://github.com/othmanadi/planning-with-files)).
+  | Choice | Used | Main alternative | Headline under it |
+  |---|---|---|---|
+  | What is averaged | all pharmacy-quarters, pooled: 665 g | one mean per pharmacy | 517 g |
+  | Rows dropped | none | quarters under 100 g | 720 g |
+  | Missing quarters | not observed | counted as zero | not run |
+  | Join | many-to-one on `pharmacy_id`, 0 unmatched | none | same |
 
-Each transfers naturally to **empirical microeconomics**, where the consequential failures are silent and the work divides into three pathways with distinct purposes: **reduced-form** analysis, which measures an effect present in the data; **structural** estimation, which recovers the primitives needed to simulate a counterfactual the data does not contain; and **predictive modeling**, which predicts, scores, ranks, or flags outcomes — with leakage-safe evaluation and a hard prediction-is-not-causation line.
+  (Rows from a field-eval fixture: average quarterly shipments for independent pharmacies.)
 
-Causal Powers therefore introduces no new methodology. It reorganizes these well-developed practices and refocuses them on microeconomic analysis, then adds the discipline the domain demands: identification before estimation, recovery before trust, and economic, not merely statistical, judgment.
+- **Verification only when you ask.** Reconciling to source and reproducing from a clean session run on request, never on their own.
 
-## What you get
+## Install
 
-- **Catches the bugs that don't throw.** A join fans out and revenue triples; one `NA` poisons a mean; train/test overlap fakes a model metric; a control is post-treatment — every one a clean run. These skills make them loud **before** they reach a stakeholder.
-- **A senior economist's instincts, not an RA's checklist.** Forms a prior on sign, magnitude, and mechanism before the data; reads every estimate in interpretable units and judges *economic*, not just statistical, significance; refuses a causal claim without a named design ("what's your experiment?").
-- **Never changes the goal behind your back.** Dropping data, swapping a spec, "upgrading" the design mid-debug — each one stops and asks. You stay in control of the estimand, the sample, and the design; the agent loops autonomously *toward the agreed goal*, never past it.
-- **Plans at two altitudes.** It pins the estimand before code (study altitude) *and* the small-step roadmap before a merge or a debug (task altitude) — the roadmap you approve first, not a dive.
-- **Measured, not asserted.** Ships hook unit tests, a planted-silent-failure benchmark and field evals. Most skill libraries can't tell you whether they actually help; this one is instrumented (`scripts/test-moments.sh`, `scripts/run-behavioral-eval.py`, `scripts/run-field-eval.py`).
+Inside Claude Code:
 
-## How it is organized
+```text
+/plugin marketplace add lancegui/causal-powers
+/plugin install causal-powers@causal-powers
+```
 
-Rules reach the model at fixed moments, through hooks, and not through skills it has to
-choose to load. Field evals showed the skills almost never loaded and changed little when
-they did; every measured change came from short texts delivered at a fixed event. So:
+Restart Claude Code so the hooks load. Nothing else to configure: the rules arrive on their own during data work.
 
-- **Always on**: a card of principles at session start (`hooks/session-context.md`).
-- **At the first new script**: the author's voice and econometric standards, as a one-time deny.
-- **At a run of code with new sample, construction or estimation choices**: a `referee`
-  subagent reads the scripts in the background and returns the few rows worth pressing.
-- **At the end of a turn**: the reply must carry a Choices I made table.
-- **Depth on demand**: short reference files, read by path when a task needs them.
-- **Typed by you**: six commands.
+```text
+/plugin update causal-powers@causal-powers      # update, then restart
+/plugin uninstall causal-powers@causal-powers
+```
+
+Requires Claude Code v2.1 or later, which loads `hooks/hooks.json` from an installed plugin. No packages are installed; the guidance uses the idioms of your own stack. For Codex, OpenCode and Copilot see [Other agents](#other-agents).
 
 ## Commands
+
+Typed by you. The model does not invoke them on its own.
 
 | Command | What it does |
 |---|---|
 | `/causal-powers:roadmap` | Agree a short numbered plan for a task, with its open choices as one grid, before anything runs |
 | `/causal-powers:referee` | Referee read of the whole pipeline behind a headline number |
 | `/causal-powers:choices` | The Choices I made table for the work so far, read from the scripts that ran |
-| `/causal-powers:check` | Verify numbers: reconcile to source, reproduce from a clean session, match text to exhibits. Runs only when you ask |
-| `/causal-powers:voice` | Rewrite a script into the author's voice without changing what it computes |
+| `/causal-powers:check` | Verify numbers: reconcile to source, reproduce from a clean session, match text to exhibits |
+| `/causal-powers:voice` | Rewrite a script into the house voice without changing what it computes |
 | `/causal-powers:tidy` | Survey the repo, propose moves and renames, then offer a local commit |
 
-## Reference files
+## How it works
 
-Each is `skills/<name>/SKILL.md`, at most 1,500 words, with its rules in the first 200. Two
-stay model-invocable (`descriptive-evidence`, `figure-craft`); the rest load only by path or
-when you type `/causal-powers:<name>`.
+Rules reach the model at fixed moments, through hooks, and not through skills it has to choose to load. Field evals on realistic requests showed the skills loaded in about 3 of 124 sessions and changed little when they did. Every measured change in behavior came from a short text delivered at a fixed event. Version 1.0 is organized around that finding.
+
+| Moment | What reaches the model | Hook |
+|---|---|---|
+| Session start, resume, compaction | The card of principles (898 words) and the index of reference files; the state of the work from `docs/analysis/index.yaml` | `session-start`, `plan-resume` |
+| You type a request | One short rule when your own words ask to check numbers, say a number looks wrong, ask for a looked-up date, or ask for a referee read. Pasted text and agent traffic are ignored | `prompt-nudges` |
+| The first new script in each language | The write is refused once; the reason carries the script voice, the econometric standards and "ask before an open choice". The retry passes. Edits are never refused | `script-voice` |
+| Analysis code is run | If it holds choices not seen before in the session, the main model is asked to dispatch the referee in the background | `script-voice` |
+| Inline analysis code (`Rscript -e`, `python -c`, a heredoc into the interpreter) | Refused when it reads data or holds a choice: the code goes in a script file so it can be read | `script-voice` |
+| The first web search or scraper run; the first `git commit` | The acquisition rules (define the universe, count each source, never call a search complete); the commit rules (no raw data, no secrets, push is your call) | `script-voice` |
+| A subagent starts | Return an open choice to the dispatcher; return every candidate for a looked-up fact; report the Choices table | `subagent-context` |
+| The reply | Held once if the referee has not reported, or if code ran and the reply has no Choices I made table | `stop-gate` |
+
+Every hook honors a kill switch, `CAUSAL_POWERS_DISABLED_HOOKS`, a comma-separated list of hook names. `session-start` also checks once a day whether a newer version is published and says so in one line.
+
+### The referee
+
+`agents/referee.md` reads an analysis the way a referee at an economics journal reads a paper: not "is the code clean" but "why that choice, and would the number survive the other one". It reads the scripts cold, checks them against `docs/LESSONS.md`, looks up facts in the data read-only, and returns at most five rows, each marked ask, fix or disclose. It never edits, re-estimates, runs robustness or picks an option for you. The main model answers every row before it reports.
+
+### Reference files
+
+Depth on demand. Each is `skills/<name>/SKILL.md`, at most 1,500 words, with its rules in the first 200. Two stay model-invocable (`descriptive-evidence`, `figure-craft`); the rest are read by path when a task needs them, or typed as `/causal-powers:<name>`.
 
 | Reference | What it holds |
 |---|---|
-| `analysis-checkpoints` | What the model may decide alone and what goes to the user; restoring fixes; scope of a decision; batch runs |
+| `analysis-checkpoints` | What the model may decide alone and what goes to you; fixes that move a seen number; the scope of a decision; batch runs |
 | `analysis-review` | How to take review feedback; the review itself is the `referee` agent |
 | `analysis-state-management` | The `docs/analysis/` records, resume and compaction, the opt-in regression registry |
 | `causal-identification` | Order of work for difference-in-differences, the always-ask list, per-design diagnostics, presenting a design |
 | `code-style` | The script voice in depth: R, Julia, Python, the parallel shapes, default-on improvements |
-| `data-contracts` | Checks at data boundaries: the NA map, the join protocol, the check budget, the phase golden |
+| `data-contracts` | Checks at data boundaries: the NA map, the join protocol, the check budget, large sources in a lazy engine |
 | `descriptive-evidence` | Comparability, the composition check, rates not counts, Table 1 |
 | `figure-craft` | House theme and palette, black-and-white legibility, size and fonts, event-study plots, checking the PDF |
 | `pre-analysis-plan` | What a plan locks before outcomes are seen; confirmatory and exploratory in the write-up |
@@ -87,225 +102,80 @@ when you type `/causal-powers:<name>`.
 | `structural-estimation` | The model card, per-parameter identification, recovery at the estimate, counterfactuals that re-solve equilibrium |
 | `wrong-number-debugging` | Bisecting a pipeline to the step where a number went wrong |
 
-Retired in the reorganization: `using-causal-powers`, `question-framing`,
-`executing-analysis-plans`, `data-preparation`, `analysis-craft`. Their content that was the
-author's own moved into the roadmap command and the references above; the rest is in git
-history. `scripts/lint-plugin.sh` holds the whole of `skills/` under 18,000 words.
+## The author's standards
 
-## The hook layer and the agent
+The plugin is opinionated by design: it carries one empirical microeconomist's standing answers, so the model does not ask about them and does not improvise them.
 
-Inspired by [ECC](https://github.com/affaan-m/ecc)'s layered model and superpowers' own
-hook, the hooks carry the rules and make long work resumable:
+**Never asked.** Cluster where treatment is assigned. Area outcomes as rates per 100,000, in levels. For difference-in-differences: raw trends first, the stacked design under staggered adoption, BJS imputation for the headline.
 
-- **A SessionStart always-on block** (`hooks/session-start`) — the creed, the
-  never-change-the-goal-behind-the-user's-back rule, the
-  write-it-down-before-you-build rule (plan / spec / model card), the
-  frame→approve→execute→verify spine, and a silent-failure + economist red-lines
-  card — so the discipline is present by default, not contingent on a skill
-  triggering. The same hook runs a **once-a-day update check** (a single fetch of
-  the repo's `plugin.json` from raw.githubusercontent.com, cache-gated) and
-  prints a one-line nudge when the installed version is stale; the
-  `CAUSAL_POWERS_DISABLED_HOOKS` kill-switch disables it like any other hook.
-- **A configurable language profile** (in that same always-on block) — sets the
-  default language *by task*, correcting the LLM's reflex to reach for Python:
-  **R** for analysis (cleaning with tidyverse/`dplyr`, descriptive evidence,
-  reduced-form/causal, visualization with `ggplot2`, prediction), **Python** for
-  web scraping, tooling, and deep learning (transformers/PyTorch), **Julia** for
-  structural models. A default, not a rule — stated in the plan so you can
-  redirect, never silently switched, and overridable per project
-  (`docs/LESSONS.md`) or per user (memory).
-- **Hooks at the moments a choice is made.** `hooks/session-start` and
-  `hooks/subagent-context` also name the directory of the reference files, so the
-  main model, a subagent or the referee can read one by path. `hooks/prompt-nudges` (`UserPromptSubmit`) adds a
-  short rule when the user's own words ask to check numbers, say a number looks
-  wrong, look up a date, or want a referee read; it ignores agent traffic and
-  pasted blocks. When analysis code with sample, construction or estimation
-  choices not seen before in the session is run, `hooks/script-voice` asks the
-  main model to dispatch the `referee` agent in the background, and the Stop gate
-  holds the reply until the referee has been dispatched and its rows are answered.
-  Analysis code that is not a file (`Rscript -e`, `julia -e`, `python -c`, a heredoc
-  or pipe into the interpreter, a script created by shell redirection) is denied when
-  it reads data or holds a choice line: it goes in a temp script, written with the
-  Write tool, so the same checks see it. A shell wrapper (`bash run.sh`, `sbatch`)
-  counts as a run; wrappers are reserved for SLURM submissions.
-- **A resumability hook** (`hooks/plan-resume`, `SessionStart` + `PreCompact`):
-  reads `docs/analysis/index.yaml` and the records it names to resume at the next
-  open phase/step, so a long cleaning or estimation effort survives `/clear` and
-  auto-compaction instead of restarting — disk-as-RAM, after
-  [planning-with-files](https://github.com/othmanadi/planning-with-files).
-  Injected excerpts are length-capped and sanitized (analysis state is an
-  injection surface).
-- **A Stop gate** (`hooks/stop-gate`): when a turn wrote or ran analysis code and
-  the reply has no "Choices I made" table, it blocks the stop once with the reason;
-  never when already continuing from a block. Result verification stays strictly
-  opt-in. All hooks honor a `CAUSAL_POWERS_DISABLED_HOOKS` env kill-switch
-  (comma-separated hook names).
-- **A reusable subagent** (`agents/`): `referee` (reads the scripts as an economics
-  referee would: checks them against `docs/LESSONS.md`, looks up facts in the
-  data, and returns at most five choices or silent defects to ask about, fix or
-  disclose; it never recomputes the result or runs robustness).
-- **Lessons-capture** (`docs/LESSONS.md`): the project's record of failures and of
-  choices the user settled. The referee reads it on every audit, so a settled choice
-  is not raised again.
-- **Evals that measure both halves** (`evals/`, `scripts/`). *Does it fire?*
-  `scripts/test-moments.sh` runs real-shaped payloads through the hooks
-  (should-fire and shouldn't-fire lists for every choice pattern, card and
-  nudge), and `scripts/test-budgets.sh` holds every injected text to a word
-  and character budget. *Does it catch anything?*
-  `scripts/run-behavioral-eval.py` A/Bs `claude -p` across **baseline / card /
-  plugin** arms (the plugin arm installs the real hooks + skills into an
-  isolated config; `--user-reply` adds the second turn that sign-off gates
-  need) on tasks with
-  planted silent failures (fan-out join, leakage, bad control, pre-trend
-  violation, non-identified parameter, …), isolated from locally installed
-  plugins, LLM-graded against per-scenario catch criteria
-  (`evals/behavioral/README.md`).
+**Always asked, unless a project record settles it.** The comparison group. Dropped rows, of any number. Weights. The event date, enacted or effective. Controls that could respond to treatment. A missing row or a zero, once per source.
 
-## Requirements
+**Language by task.** R for cleaning, description, reduced form, figures and prediction. Python for scraping, tooling and deep learning. Julia for structural models. Stated in the plan, never silently switched.
 
-- [Claude Code](https://docs.claude.com/en/docs/claude-code) with plugin support —
-  or **[Codex](https://developers.openai.com/codex/skills)** / **[OpenCode](https://opencode.ai)** /
-  any agent that reads `SKILL.md` skills + `AGENTS.md` (see [On Codex](#on-codex-and-other-agents)
-  and [On OpenCode](#on-opencode) below).
-- The hooks (the always-on block, the prompt nudges, and the
-  `docs/analysis` resumability hook) need **Claude Code v2.1+**, which auto-loads
-  `hooks/hooks.json` from installed plugins. Everything else (skills, agents) works
-  on any plugin-capable version.
-- The skills are language-agnostic guidance for **R, Julia, and Python** — no
-  packages are installed; you use the idioms native to your stack.
+If your standards differ, they live in three short files: `hooks/session-context.md` (the card), `hooks/text/author-standards.md` and `hooks/text/voice-*.md`. Fork and edit them, or override per project in `docs/LESSONS.md`.
 
-## Install
+## Project records
 
-From inside Claude Code:
+Empirical projects run for weeks across many sessions and, often, several agents. Two things live in your project, not in the plugin:
 
-```text
-/plugin marketplace add lancegui/causal-powers
-/plugin install causal-powers@causal-powers
-```
+- **`docs/analysis/`** holds the state of the work: `index.yaml` (active phase, next action), `decisions.yaml` (each decision with its reason and its scope), and one small file per phase. A fresh session reads the index and resumes; nothing depends on rereading a long plan. A decision made for one figure is not reused for another output without asking.
+- **`docs/LESSONS.md`** holds what went wrong in this project and what you ruled. The model consults it at the start, before a join and before reporting, and the referee reads it on every audit, so a settled choice is not raised again.
 
-Then **restart Claude Code** so the hooks load. That's it — for any data,
-analysis, or econometrics work the skills now trigger automatically, the always-on
-discipline card is injected at the start of each session, and the chain propels
-itself from framing through verification.
+An opt-in regression registry for R (`skills/analysis-state-management/scripts/save-regression-result.R`) fits and records a `fixest` result in one call, keeping the build file's hash, the estimation frame's hash and row count, the coefficient table and the standard-error type.
 
-### Update / uninstall
+## Other agents
 
-```text
-/plugin update causal-powers@causal-powers
-/plugin uninstall causal-powers@causal-powers
-```
+The hooks, the referee dispatch and the Stop gate are Claude Code mechanisms. On **Codex**, **OpenCode** and **GitHub Copilot**, what carries over is the card, as `AGENTS.md`, and the reference files and commands, as plain `SKILL.md` files. The rules that hooks deliver on Claude Code are not delivered there; the card tells the agent to read `code-style` before its first script and to keep `docs/analysis/` current itself.
 
-### From source (local development)
+One installer serves Codex and OpenCode. It copies `skills/` into the directory the agent scans and writes the card as a managed block in `AGENTS.md`:
 
 ```bash
-git clone https://github.com/lancegui/causal-powers
-# then, inside Claude Code:
-#   /plugin marketplace add /absolute/path/to/causal-powers
-#   /plugin install causal-powers@causal-powers
-```
-
-## On Codex (and other agents)
-
-The skills are plain `SKILL.md` files with `name` + `description` frontmatter —
-**the same format Codex uses** — so they load and trigger natively (off the
-`description`, or by explicit `$<skill-name>`). Codex compatibility ships in the
-repo: a Codex manifest (`.codex-plugin/plugin.json`), an `AGENTS.md` that carries
-the always-on discipline (Codex has no SessionStart hook; it's a real file, kept
-byte-identical to `hooks/session-context.md` by a CI check), and a tool-mapping
-reference ([`docs/platforms/codex-tools.md`](docs/platforms/codex-tools.md)).
-
-### Built-in installer (copy-paste)
-
-One command installs the skills into a directory Codex scans (`~/.agents/skills`
-for user scope, per the [Codex skills docs](https://developers.openai.com/codex/skills))
-**and** installs the always-on discipline as a managed block in your
-`~/.codex/AGENTS.md` — then restart Codex:
-
-```bash
+# Codex, user scope
 curl -fsSL https://raw.githubusercontent.com/lancegui/causal-powers/main/scripts/install-codex.sh | bash
-```
-
-Project scope instead (checked into one repo, for your team — installs to
-`<repo>/.agents/skills` and the repo-root `AGENTS.md`):
-
-```bash
+# OpenCode, user scope
+curl -fsSL https://raw.githubusercontent.com/lancegui/causal-powers/main/scripts/install-codex.sh | bash -s -- --opencode
+# one repository, either agent
 curl -fsSL https://raw.githubusercontent.com/lancegui/causal-powers/main/scripts/install-codex.sh | bash -s -- --project .
 ```
 
-The installer is **idempotent** — re-run any time to update (it pulls a cached
-clone and re-copies), and `--uninstall` cleanly removes the skills and the managed
-block, leaving the rest of your `AGENTS.md` untouched. From a local clone:
-`./scripts/install-codex.sh` (add `--project DIR` or `--uninstall`). Requires
-`bash`, `git`, `python3`. (Prefer in-app install? Codex's own `$skill-installer`
-and `/plugins` directory also work — see the
-[Codex plugins docs](https://developers.openai.com/codex/plugins) — but you'd then
-add `AGENTS.md` to your project root yourself for the always-on discipline.)
+Re-run it to update; `--uninstall` removes the skills and the managed block and leaves the rest of your `AGENTS.md` alone. From a clone: `./scripts/install-codex.sh` (`--symlink` keeps the skills live). It needs `bash`, `git` and `python3`. What differs on each agent: [Codex](docs/platforms/codex-tools.md), [OpenCode](docs/platforms/opencode-tools.md), [Copilot](docs/platforms/copilot-tools.md).
 
-**What changes on Codex:** the `hooks/` (always-on injection, prompt nudges,
-`docs/analysis` resumability) are Claude-Code-only. On Codex the
-discipline lives in `AGENTS.md`, skills trigger off their descriptions natively,
-the subagent fan-out uses `spawn_agent` (or degrades to inline — enable
-`[features] multi_agent = true` in `~/.codex/config.toml`), and you maintain
-`docs/analysis/index.yaml` plus its named records yourself (flush them before
-compacting). Full mapping in
-[`codex-tools.md`](docs/platforms/codex-tools.md).
+## Evidence
 
-## On OpenCode
+The plugin is instrumented, and its design follows what the measurements showed.
 
-[OpenCode](https://opencode.ai) auto-discovers `SKILL.md` skills and reads
-`AGENTS.md` natively, so Causal Powers works with **no new manifest** — it scans
-`.agents/skills/`, `.claude/skills/`, and `.opencode/skills/` (plus their `~/`
-globals), which is exactly where the installer below puts the skills, and it loads
-the always-on discipline from the repo-root `AGENTS.md` or the global
-`~/.config/opencode/AGENTS.md` ([OpenCode skills](https://opencode.ai/docs/skills/) ·
-[rules](https://opencode.ai/docs/rules/)).
+- **Does each hook fire, and only when it should?** `scripts/test-moments.sh` runs 235 cases of real-shaped payloads through the hooks. `scripts/test-budgets.sh` holds every injected text to a word and character budget. `scripts/lint-plugin.sh` fails on a sentence repeated across files, a reference over 1,500 words, or `skills/` over 18,000 words.
+- **Does it change what the agent does?** `scripts/run-field-eval.py` runs realistic requests in a small project and grades the tool trace and the files left on disk, never the agent's own summary. Suites: a looked-up fact with several candidate dates, a hidden construction choice, an inherited decision reused outside its scope, building a universe from outside sources, a referee read of a difference-in-differences. Cases and results: [`evals/field/README.md`](evals/field/README.md) and each suite's README.
+- **Does it catch a planted failure?** `scripts/run-behavioral-eval.py` compares baseline, card and plugin arms on tasks with a planted silent failure (a fan-out join, leakage, a bad control, a pre-trend violation, a parameter that is not identified). See [`evals/behavioral/README.md`](evals/behavioral/README.md).
 
-The same installer serves OpenCode — pass `--opencode` (the only difference from
-Codex is the user-scope `AGENTS.md` path):
+One matched example from the field evals, the same request before and after the write-time hook (Opus, one run per cell): the script went from 127 lines with 11 `stopifnot` calls and a 12-line header docblock to 98 lines with none of either and bare checks after each join, and the Choices table went from 3 rows to 10.
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/lancegui/causal-powers/main/scripts/install-codex.sh | bash -s -- --opencode
-```
+What is not yet measured is stated where it applies. The eval runs are small (often one to three runs per cell), most are on Opus, and long sessions are only partly covered.
 
-Project scope is **agent-agnostic** — `--project .` installs skills to
-`<repo>/.agents/skills` and the discipline to the repo-root `AGENTS.md`, both of
-which OpenCode reads, so the plain `--project` command above works for OpenCode
-too. Re-run to update; `--uninstall --opencode` cleanly removes it.
-
-**What changes on OpenCode:** like Codex, the `hooks/` are Claude-Code-only — the
-discipline lives in `AGENTS.md`, skills trigger off their descriptions natively
-(exposed through OpenCode's `skill` tool), the subagent fan-out uses the `task`
-tool (or degrades to inline), and you maintain `docs/analysis/index.yaml` plus
-its named records yourself. Full mapping in
-[`opencode-tools.md`](docs/platforms/opencode-tools.md).
-
-## How it's organized
+## Repository layout
 
 ```
 causal-powers/
-├── skills/        # 14 reference files and 6 typed commands; plain SKILL.md — also Codex-native
-├── agents/        # referee
-├── hooks/         # Claude Code: always-on card, write/run hook, Stop gate, prompt nudges, plan resumability; texts in hooks/text/
-├── evals/         # behavioral/ (planted-silent-failure benchmark) · field/ (field evals on realistic requests)
-├── scripts/       # test-*.sh and lint-plugin.sh (hook tests, budgets, lint) · run-behavioral-eval.py · run-field-eval.py · install-codex.sh
-├── docs/          # LESSONS.md template + dated design & measurement notes
-├── AGENTS.md      # always-on discipline for Codex / other agents; kept synced with hooks/session-context.md
-├── .codex-plugin/   # Codex plugin manifest
-└── .claude-plugin/  # Claude Code plugin + marketplace manifests
+├── hooks/            # the hooks, the card (session-context.md) and every injected text (hooks/text/)
+├── agents/           # referee
+├── skills/           # 14 reference files and 6 typed commands
+├── evals/            # behavioral/ (planted silent failures) and field/ (realistic requests)
+├── scripts/          # hook tests, budgets, lint, eval runners, install-codex.sh
+├── docs/             # LESSONS.md template, platform notes, dated design and measurement notes
+├── AGENTS.md         # the card, for agents that read AGENTS.md (a link to hooks/session-context.md)
+├── .claude-plugin/   # Claude Code plugin and marketplace manifests
+└── .codex-plugin/    # Codex plugin manifest
 ```
 
-## Contributing & feedback
+The notes under `docs/` and `docs/plans/` are dated records of how the design got here. Where one disagrees with this README, the README and the code are current. Release history: [`CHANGELOG.md`](CHANGELOG.md).
 
-Issues and PRs welcome. This is opinionated by design — it encodes one senior
-microeconomist's instincts, reduced-form and structural — so if you disagree with
-a default, open an issue and make the case.
+## Contributing and feedback
+
+Issues and pull requests are welcome. If you disagree with a default, open an issue and make the case, ideally with a session where it went wrong: the rules here were each added for a failure that happened.
 
 ## Credits
 
-Built on ideas from [superpowers](https://github.com/obra/superpowers),
-[Andrej Karpathy's notes](https://github.com/multica-ai/andrej-karpathy-skills),
-[ECC](https://github.com/affaan-m/ecc), and
-[planning-with-files](https://github.com/othmanadi/planning-with-files).
+Built on ideas from [superpowers](https://github.com/obra/superpowers) (hooks that make a discipline present by default, human-in-the-loop gates), [Andrej Karpathy's notes](https://github.com/multica-ai/andrej-karpathy-skills) (state the success criterion, evidence before assertion), [ECC](https://github.com/affaan-m/ecc) (layered hooks, learning from what failed) and [planning-with-files](https://github.com/othmanadi/planning-with-files) (the disk as working memory).
 
 ## License
 

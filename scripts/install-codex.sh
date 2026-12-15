@@ -136,10 +136,13 @@ done
 echo "$([ "$LINK" -eq 1 ] && echo Symlinked || echo Installed) $n skills -> $SKILLS_DIR"
 
 # --- install/refresh the always-on discipline as a managed block (idempotent) -
-python3 - "$AGENTS_FILE" "$SRC/hooks/session-context.md" "$BEGIN" "$END" "$VERSION" <<'PY'
+# The card indexes the reference files by a relative path; the block ends with the absolute
+# directory they were installed to, as hooks/session-start does on Claude Code.
+python3 - "$AGENTS_FILE" "$SRC/hooks/session-context.md" "$BEGIN" "$END" "$VERSION" "$SKILLS_DIR" <<'PY'
 import sys
-agents, src, begin, end, version = sys.argv[1:6]
+agents, src, begin, end, version, skills_dir = sys.argv[1:7]
 block = open(src).read().rstrip("\n")
+block += f"\n\nThe reference files are under {skills_dir}/. Commands: roadmap, referee, choices, check, voice, tidy."
 managed = f"{begin}\n<!-- causal-powers:v{version} -->\n{block}\n{end}\n"
 try: cur = open(agents).read()
 except FileNotFoundError: cur = ""
@@ -157,8 +160,8 @@ PY
 
 if [ "$AGENT" = "opencode" ]; then PRETTY="OpenCode"; TOOLMAP="opencode-tools.md"; else PRETTY="Codex"; TOOLMAP="codex-tools.md"; fi
 echo
-echo "Done. Restart $PRETTY (or run /skills) to pick up the skills."
-echo "  • Skills trigger off their descriptions, or invoke explicitly: \$using-causal-powers"
-echo "  • Always-on discipline loaded from: $AGENTS_FILE"
-echo "  • Tool mapping for $PRETTY: $SKILLS_DIR/using-causal-powers/references/$TOOLMAP"
+echo "Done. Restart $PRETTY (or run /skills) to pick up the files."
+echo "  • The card (always on) is the managed block in: $AGENTS_FILE"
+echo "  • Reference files and the six commands (roadmap, referee, choices, check, voice, tidy): $SKILLS_DIR"
+echo "  • No hooks run on $PRETTY. What differs, and the tool names: $SRC/docs/platforms/$TOOLMAP"
 echo "  • Update later: re-run this script.  Remove: re-run with --uninstall$([ "$AGENT" = opencode ] && echo ' --opencode')"

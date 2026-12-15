@@ -31,6 +31,7 @@ check "installs the real skill"        test -f "$TARGET/.agents/skills/real-skil
 check "skips SKILL.md-less dirs"       test ! -e "$TARGET/.agents/skills/junk-workspace"
 check "managed block written"          grep -q "discipline text" "$TARGET/AGENTS.md"
 check "block is version-stamped"       grep -q "causal-powers:v9.9.9" "$TARGET/AGENTS.md"
+check "block names the skills directory" grep -q "The reference files are under $(cd "$TARGET" && pwd)/.agents/skills/" "$TARGET/AGENTS.md"
 
 # refresh must prune junk an older (unfiltered) installer copied, and stay idempotent
 mkdir -p "$TARGET/.agents/skills/junk-workspace"

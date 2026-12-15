@@ -1,129 +1,81 @@
-# OpenCode tool mapping
+# Causal Powers on OpenCode
 
-The Causal Powers skills are written with Claude Code tool names. On **OpenCode**
-the skills load natively — OpenCode auto-discovers any `SKILL.md` under
-`.opencode/skills/`, `.claude/skills/`, or `.agents/skills/` (and their `~/`
-globals), reads the `name`/`description` frontmatter, and exposes them through its
-built-in `skill` tool. When a skill names a Claude Code tool, use the OpenCode
-equivalent:
+Causal Powers is built for Claude Code, where hooks deliver each rule at a fixed
+moment. OpenCode runs none of those hooks, so this page says what carries over,
+what does not, and which OpenCode tool stands in for each Claude Code tool the
+files name.
 
-| Skill references | OpenCode equivalent |
+## What the installer puts where
+
+`scripts/install-codex.sh --opencode` copies `skills/` to
+`~/.config/opencode/skills` and writes the card, `hooks/session-context.md`, as a
+managed block in `~/.config/opencode/AGENTS.md`. With `--project .` it writes
+`<repo>/.agents/skills` and `<repo>/AGENTS.md`, which OpenCode also reads. The
+block ends with the absolute path of the installed skills directory.
+
+## What carries over
+
+- **The card.** OpenCode combines the repo-root `AGENTS.md` and the global one
+  at session start: the principles, the author's standards, the red-lines and
+  the index of references.
+- **The reference files.** OpenCode discovers each `SKILL.md` and offers it
+  through its `skill` tool. `disable-model-invocation` is a Claude Code field,
+  so a reference may be offered from its description. Read one by path when the
+  card's index points to it. A reference still in context is not loaded again:
+  the `skill` tool re-injects the full body on every call.
+- **The six commands.** `roadmap`, `referee`, `choices`, `check`, `voice`,
+  `tidy`, invoked through the `skill` tool. A command body says `$ARGUMENTS`
+  where Claude Code substitutes what was typed; here the text given with the
+  request is the task. Where a body says `${CLAUDE_PLUGIN_ROOT}/skills`, use the
+  installed skills directory.
+
+## What does not carry over
+
+| On Claude Code | On OpenCode |
 |---|---|
-| `Task` tool (dispatch a subagent) | `task` — see [Subagent fan-out](#subagent-fan-out-uses-the-task-tool) |
-| Multiple `Task` calls in parallel (the robustness fan-out) | Multiple `task` calls (each runs in its own session/context) |
-| `Skill` tool (invoke a skill) | Skills load natively — follow the instructions, or invoke via the `skill` tool / `$<skill-name>` |
-| `TodoWrite` (task tracking) | `todowrite` / `todoread` |
-| `Read` / `Write` / `Edit` (files) | `read` / `write` / `edit` |
-| `Bash` (run commands) | `bash` |
-| `Grep` / `Glob` (search) | `grep` / `glob` |
+| First new script is refused once with the script voice and the standards | Read `code-style` before the first script, as the card says |
+| A referee is dispatched when code with new choices runs | Invoke `referee` before reporting a result |
+| The reply is held until it carries a Choices I made table | The card asks for the table; nothing enforces it |
+| Inline analysis code is refused | Write analysis code to a script file yourself |
+| Acquisition and commit rules arrive before the first search or commit | The card carries the principle; the full text is `hooks/text/acquisition-card.md` and `commit-card.md` in the repository |
+| Prompt nudges on "check these numbers", "that looks wrong", a looked-up date | Invoke `check`, or read `wrong-number-debugging` |
+| Subagents are told to return open choices and every candidate value | Put those two rules in the prompt of each `task` call |
+| `docs/analysis/index.yaml` is read back at session start and before compaction | Open `docs/analysis/index.yaml` first in a new session, and flush the records before compacting |
 
-## Delegation vocabulary — one mapping table
+## Tool names
 
-The same delegation concept has different names at different layers: the phase
-YAML's execution topology (`analysis-state-management` schema v2), the Causal
-Powers agents this plugin ships, and the causal-conductor spine's OpenCode
-lanes. They are the same thing, not three things:
+| The files say | On OpenCode |
+|---|---|
+| `Agent` or `Task` (dispatch a subagent) | `task`, one call per subagent, each in its own session |
+| `Skill` (invoke a skill) | the `skill` tool |
+| `TodoWrite` | `todowrite` / `todoread` (off for subagents by default) |
+| `Read`, `Write`, `Edit`, `Bash`, `Grep`, `Glob` | `read`, `write`, `edit`, `bash`, `grep`, `glob` |
 
-| Causal Powers layer | OpenCode / causal-conductor lane | What it does |
+## The referee and independent runs
+
+The `referee` agent definition is `agents/referee.md` in the repository; the
+installer does not copy `agents/`. To run a referee read, start a `task` with
+that file as its instructions (a web install keeps a clone at
+`~/.causal-powers/repo`), give it the scripts, outputs and logs, and withhold
+your own conclusion. A shortlist of independent robustness runs goes out the
+same way, one `task` per run, or runs one at a time in the main session.
+Durable state stays with the primary agent, under `docs/analysis/`.
+
+## With causal-conductor
+
+[causal-conductor](https://github.com/lancegui/causal-conductor) is a separate OpenCode plugin by
+the same author. If it is installed, its lanes line up with the phase file's
+`topology` (`skills/analysis-state-management/SKILL.md`) as follows:
+
+| In the phase file | causal-conductor lane | What it does |
 |---|---|---|
-| `explorer` (discovery, read-only) | `explorer` | Finds/reads code and state before a plan is drafted; never dispatched as a `topology.nodes` leaf. |
-| a `topology.nodes` **leaf** dispatch | `fixer` | Executes exactly one pre-specified node (one robustness spec, one placebo, one subsample cut, one leaf-node build step) and returns a structured result. One node per call, never a multi-node prompt. |
-| a `topology.nodes` **spine** step | `fixer` (sequential, dependency-ordered) | The dependent build/clean/estimate steps that must run in order — still one node per call, just called one after another instead of concurrently. |
-| review / verification pass | `oracle` | Independent review of a fixer's output against source, not against fixer/explorer prose (`referee`, `result-verification`). |
-| repo hygiene before a mutating run | git-/cleanliness-specialist | Preflight checks (`project-organization`) — runs before topology dispatch, not as a node in it. |
+| discovery before a plan is drafted | `explorer` | Reads code and state; never a topology node |
+| a `topology.nodes` leaf | `fixer` | Runs exactly one pre-specified node and returns a structured result |
+| a `topology.nodes` spine step | `fixer`, in dependency order | The build, clean and estimate steps that must run in sequence, one node per call |
+| a review pass | `oracle` | Reads a fixer's output against the source: the referee read, or `result-verification` on request |
 
-**An approved phase (with a topology) IS the execution-mode consent.** If an
-approved `docs/analysis/phases/<id>.yaml` already carries a non-empty
-`topology.nodes`, the user made the inline-vs-fan-out call when they approved
-that topology — one leaf node per independent piece of work is the pre-approved
-fan-out plan. `executing-analysis-plans` maps the shortlist onto those nodes and
-dispatches; it does **not** re-ask inline-vs-fan-out in that case. The ask-first
-rule (present inline vs. subagent dispatch, get the user's call) applies only
-when **no** conductor/topology state exists yet — e.g. plain Claude Code with no
-phase-YAML topology, or a phase record still at a bare single spine node.
-
-## Subagent fan-out uses the `task` tool
-
-`executing-analysis-plans` fans **independent** work (the chosen ~3 robustness
-specs, alternative designs, subsample cuts, placebo tests) out to parallel
-subagents, each running one pre-specified spec and returning a structured result
-(one `topology.nodes` leaf per call, see the mapping table above), and ships one
-agent, `referee` (an economics referee's read of the scripts: choices and silent defects). On OpenCode these are
-dispatched with the **`task`** tool: it spins up a fresh session for the chosen
-subagent with its own context window (and optionally its own model), so several
-specs run in parallel without colliding.
-
-One wrinkle: OpenCode **disables `todowrite`/`todoread` for subagents by default**
-(so background agents don't clutter the main TODO list). That's fine here — the
-fan-out subagents return a *structured result*, they don't need to keep live
-todos. Durable analysis state is owned by the **primary** agent under
-`docs/analysis/`, with `index.yaml` as the default resume surface.
-
-If you'd rather not fan out (or are on a setup where the `task` tool is
-restricted), the fan-out **degrades to inline** — run the chosen specs one at a
-time in the current session, still bounded to ~3, still each validated with the
-data-contracts checks. This is the *inline* arm of the execution-mode choice
-`executing-analysis-plans` already presents.
-
-## Re-apply, don't reload (skills don't dedup on OpenCode)
-
-Causal Powers is built to **re-fire per analytical request** — a new spec, a new
-cut, a re-run all re-trigger the relevant skill. That re-triggering is correct and
-deliberate; it is the guard against "I already have the context."
-
-But **no harness dedups skill loads for you by default** — on OpenCode (as on
-Claude Code) the `skill` tool will happily re-inject a skill's **full body** every
-time you call it. The failure mode (measured in real sessions): the orchestrator
-reloaded the routing skills **15–19 times in one session** (they were later retired),
-~1–2% of total input tokens re-injecting text already on screen — pure token churn
-dressed up as discipline.
-
-One optional machine layer exists: the **causal-conductor** OpenCode plugin
-(separate repo) rewrites messages in flight via
-`experimental.chat.messages.transform`, keeping the first `<skill_content>` load
-per skill and stubbing later duplicates. If it's installed, duplicates cost ~a
-line instead of a body; set `CAUSAL_CONDUCTOR_DEBUG=1` to observe it (it is
-silent otherwise, and the session DB stores pre-transform bodies, so don't look
-there for proof). Do not rely on it being present.
-
-The rule (with or without the suppressor):
-
-- **Body still in context?** Don't call the `skill` tool. **Narrate** the
-  re-application instead — "re-applying `causal-identification` (still loaded)" —
-  and proceed. The discipline re-fires; the file does not.
-- **Body scrolled out** (long session, post-compact, or you genuinely can't see
-  it)? *Then* re-invoke the `skill` tool to reload it.
-- A batch of skills loaded once at the top of a turn is fine; re-loading that same
-  batch on **every** subsequent turn is the anti-pattern.
-
-This is the OpenCode-specific enforcement of the *re-apply-don't-reload* line in
-the always-on discipline block (`AGENTS.md`).
-
-## What does NOT carry over from Claude Code (and what replaces it)
-
-The plugin's `hooks/` are Claude-Code-only. On OpenCode:
-
-- **Always-on discipline** (the SessionStart injection) → lives in **`AGENTS.md`**.
-  OpenCode reads the repo-root `AGENTS.md` (kept byte-identical to
-  `hooks/session-context.md`) when you work in that tree, and the global
-  `~/.config/opencode/AGENTS.md`
-  everywhere; all instruction files are combined. The `--opencode` installer writes
-  the managed discipline block into whichever you pick.
-- **Trigger router** (the UserPromptSubmit backstop)
-  → not needed: OpenCode selects skills from their `description` natively, and each
-  skill's own `## When to Use` graph + `## The Process` carry the handoffs.
-- **Claude Code's `plan-resume`/`stop-gate` hooks** (SessionStart/PreCompact/Stop)
-  → no direct equivalent; the discipline is `docs/analysis/index.yaml` itself.
-  Maintain `index.yaml` plus the named YAML records and flush them before
-  compaction, so a fresh OpenCode session reads the index first instead of
-  rereading a giant plan. If a root `analysis-plan.md` (v1) is still present,
-  that is a migration signal only — extract it into `docs/analysis/` via
-  `analysis-state-management` and archive or delete it; never resume from it
-  directly.
-- **Stop-gate** (the Stop hook that blocks an unverified results-write) → no hook
-  equivalent ships here. The **causal-conductor** spine plugin, if installed,
-  gates mutating tools behind the approved phase record (`tool.execute.before`
-  throws until the current `docs/analysis/` phase YAML passes the validator and
-  its approval is bound to the phase's semantic contract) — a stricter gate than Claude
-  Code's. Without it, *result-verification before reporting* is pure discipline:
-  treat it as the gate.
+An approved phase file with a non-empty `topology.nodes` already answers
+whether independent pieces run inline or fan out: one leaf per piece. It is not
+asked again. causal-conductor also keeps the first load of each skill and stubs
+later duplicates, and it blocks mutating tools until the current phase file is
+approved. Neither is present without it.

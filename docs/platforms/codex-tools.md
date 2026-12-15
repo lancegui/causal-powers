@@ -1,55 +1,64 @@
-# Codex tool mapping
+# Causal Powers on Codex
 
-The Causal Powers skills are written with Claude Code tool names. On **Codex** the
-skills load natively and trigger off their `description` (or explicit
-`$<skill-name>`); when a skill names a Claude Code tool, use the Codex equivalent:
+Causal Powers is built for Claude Code, where hooks deliver each rule at a fixed
+moment. Codex runs no plugin hooks, so this page says what carries over, what
+does not, and which Codex tool stands in for each Claude Code tool the files name.
 
-| Skill references | Codex equivalent |
+## What the installer puts where
+
+`scripts/install-codex.sh` copies `skills/` to `~/.agents/skills` (project scope:
+`<repo>/.agents/skills`) and writes the card, `hooks/session-context.md`, as a
+managed block in `~/.codex/AGENTS.md` (project scope: `<repo>/AGENTS.md`). The
+block ends with the absolute path of the installed skills directory.
+
+## What carries over
+
+- **The card.** Codex reads `AGENTS.md` at the start of every session: the
+  principles, the author's standards, the red-lines and the index of references.
+- **The reference files.** Each is a plain `SKILL.md` with `name` and
+  `description`. `disable-model-invocation` is a Claude Code field; Codex may
+  still offer a reference from its description. Read one by path when the card's
+  index points to it, or invoke it as `$<name>`.
+- **The six commands.** `$roadmap`, `$referee`, `$choices`, `$check`, `$voice`,
+  `$tidy`. A command body says `$ARGUMENTS` where Claude Code substitutes what
+  was typed; on Codex the text after the name is the task. Where a body says
+  `${CLAUDE_PLUGIN_ROOT}/skills`, use the installed skills directory.
+
+## What does not carry over
+
+| On Claude Code | On Codex |
 |---|---|
-| `Task` tool (dispatch a subagent) | `spawn_agent` — see [Subagent fan-out](#subagent-fan-out-needs-multi-agent) |
-| Multiple `Task` calls in parallel (the robustness fan-out) | Multiple `spawn_agent` calls |
-| `Task` returns its result | `wait_agent` |
-| Subagent slot freed | `close_agent` |
-| `Skill` tool (invoke a skill) | Skills load natively — just follow the instructions, or `$<skill-name>` to invoke explicitly |
-| `TodoWrite` (task tracking) | `update_plan` |
-| `Read` / `Write` / `Edit` (files) | your native file tools |
-| `Bash` (run commands) | your native shell tools |
+| First new script is refused once with the script voice and the standards | Read `code-style` before the first script, as the card says |
+| A referee is dispatched when code with new choices runs | Type `$referee` before reporting a result |
+| The reply is held until it carries a Choices I made table | The card asks for the table; nothing enforces it |
+| Inline analysis code is refused | Write analysis code to a script file yourself |
+| Acquisition and commit rules arrive before the first search or commit | The card carries the principle; the full text is `hooks/text/acquisition-card.md` and `commit-card.md` in the repository |
+| Prompt nudges on "check these numbers", "that looks wrong", a looked-up date | Type `$check`, or read `wrong-number-debugging` |
+| Subagents are told to return open choices and every candidate value | Put those two rules in the brief you give a spawned agent |
+| `docs/analysis/index.yaml` is read back at session start and before compaction | Open `docs/analysis/index.yaml` first in a new session, and flush the records before compacting |
 
-## Subagent fan-out needs multi-agent
+## Tool names
 
-`executing-analysis-plans` fans **independent** work (the chosen ~3 robustness
-specs, alternative designs, subsample cuts) out to parallel subagents, each
-running one pre-specified spec and returning a structured result, and ships one
-agent, `referee` (an economics referee's read of the scripts: choices and silent defects). On Codex these
-are dispatched with `spawn_agent`. Enable
-multi-agent in `~/.codex/config.toml`:
+| The files say | On Codex |
+|---|---|
+| `Agent` or `Task` (dispatch a subagent) | `spawn_agent`, then `wait_agent`, then `close_agent` |
+| `Skill` (invoke a skill) | `$<name>`, or follow the file |
+| `TodoWrite` | `update_plan` |
+| `Read`, `Write`, `Edit`, `Bash` | your native file and shell tools |
+
+## The referee
+
+The `referee` agent definition is `agents/referee.md` in the repository; the
+installer does not copy `agents/`. To run a referee read on Codex, spawn an agent
+with that file as its instructions (a web install keeps a clone at
+`~/.causal-powers/repo`), give it the scripts, outputs and logs, and withhold
+your own conclusion. Subagents need multi-agent enabled in `~/.codex/config.toml`:
 
 ```toml
 [features]
 multi_agent = true
 ```
 
-If multi-agent is unavailable, the fan-out **degrades to inline** — run the chosen
-specs one at a time in the current session (still bounded to ~3, still each
-validated with the data-contracts checks). This is exactly the *inline* arm of the
-execution-mode choice `executing-analysis-plans` already presents; on Codex,
-"inline vs subagent" is decided by whether `multi_agent` is on.
-
-## What does NOT carry over from Claude Code (and what replaces it)
-
-The plugin's `hooks/` are Claude-Code-only. On Codex:
-
-- **Always-on discipline** (the SessionStart injection) → lives in **`AGENTS.md`**
-  at the repo root, kept byte-identical to `hooks/session-context.md`, which
-  Codex reads automatically.
-- **Trigger router** (the UserPromptSubmit backstop)
-  → not needed: Codex selects skills from their `description` natively, and each
-  skill's own `## When to Use` graph + `## The Process` carry the handoffs.
-- **Claude Code's `plan-resume`/`stop-gate` hooks** (SessionStart/PreCompact/Stop)
-  → no direct equivalent; the discipline is `docs/analysis/index.yaml` itself.
-  Maintain `index.yaml` plus the named YAML records and flush them before
-  compaction, so a fresh Codex session reads the index first instead of
-  rereading a giant plan. If a root `analysis-plan.md` (v1) is still present,
-  that is a migration signal only — extract it into `docs/analysis/` via
-  `analysis-state-management` and archive or delete it; never resume from it
-  directly.
+Without it, do the read in the main session after the scripts are written and
+before any result is reported. The same applies to a shortlist of independent
+robustness runs: spawn one agent per run, or run them one at a time.

@@ -1,64 +1,59 @@
-# GitHub Copilot tool mapping
+# Causal Powers on GitHub Copilot
 
-The Causal Powers skills are written with Claude Code tool names. On **GitHub
-Copilot CLI** the skills load natively — Copilot auto-discovers skills from
-installed plugins, reads their `name`/`description` frontmatter, and exposes them
-through its built-in `skill` tool. When a skill names a Claude Code tool, use the
-Copilot equivalent:
+Causal Powers is built for Claude Code, where hooks deliver each rule at a fixed
+moment. On GitHub Copilot CLI most of those hooks do not run, so this page says
+what carries over, what does not, and which Copilot tool stands in for each
+Claude Code tool the files name.
 
-| Skill references | Copilot CLI equivalent |
+## What carries over
+
+- **The card.** Copilot reads the repo-root `AGENTS.md` and
+  `.github/copilot-instructions.md`. Keep the card (`hooks/session-context.md`)
+  in whichever your setup loads: the principles, the author's standards, the
+  red-lines and the index of references. `scripts/install-codex.sh --project .`
+  writes it as a managed block in `<repo>/AGENTS.md` and copies `skills/` to
+  `<repo>/.agents/skills`.
+- **The reference files and the six commands.** Copilot discovers each
+  `SKILL.md` and offers it through its `skill` tool.
+  `disable-model-invocation` is a Claude Code field, so a reference may be
+  offered from its description. Read one by path when the card's index points
+  to it. A reference still in context is not loaded again: the `skill` tool
+  re-injects the full body on every call.
+- **Three hooks, where the host runs plugin hooks.** `session-start`,
+  `plan-resume` and `prompt-nudges` emit Copilot's output shape when
+  `COPILOT_CLI` is set. The write and run hook, the referee request and the Stop
+  gate are Claude Code only.
+
+## What does not carry over
+
+| On Claude Code | On Copilot |
 |---|---|
-| `Skill` tool (invoke a skill) | Skills load natively — follow the instructions, or invoke via the `skill` tool |
-| `Read` / `Write` / `Edit` (files) | Copilot's file read / create / edit tools |
-| `Bash` (run commands) | Copilot's shell / terminal tool |
-| `Grep` / `Glob` (search) | Copilot's search tools |
-| `Task` tool (dispatch a subagent) | See [Subagent fan-out](#subagent-fan-out-degrades-to-inline) |
-| `TodoWrite` (task tracking) | Copilot's plan/todo surface, plus `docs/analysis/` state |
+| First new script is refused once with the script voice and the standards | Read `code-style` before the first script, as the card says |
+| A referee is dispatched when code with new choices runs | Invoke `referee` before reporting a result |
+| The reply is held until it carries a Choices I made table | The card asks for the table; nothing enforces it |
+| Inline analysis code is refused | Write analysis code to a script file yourself |
+| Acquisition and commit rules arrive before the first search or commit | The card carries the principle; the full text is `hooks/text/acquisition-card.md` and `commit-card.md` in the repository |
+| Subagents are told to return open choices and every candidate value | Put those two rules in any brief you hand to another agent |
 
-## Always-on discipline lives in `AGENTS.md`
+## Tool names
 
-Copilot CLI reads the repo-root **`AGENTS.md`** (kept byte-identical to
-`hooks/session-context.md`) and `.github/copilot-instructions.md`. Keep the managed
-Causal Powers block in whichever your setup loads, so the discipline is always on
-when you work in the tree. The plugin's `hooks/` (SessionStart injection, trigger
-backstops, Stop-gate) are **Claude-Code-only** and do **not** run here — the
-`AGENTS.md` block carries the discipline, and each skill's own `## When to Use`
-graph carries the handoffs.
+| The files say | On Copilot CLI |
+|---|---|
+| `Skill` (invoke a skill) | the `skill` tool |
+| `Read`, `Write`, `Edit` | Copilot's file read, create and edit tools |
+| `Bash` | Copilot's shell tool |
+| `Grep`, `Glob` | Copilot's search tools |
+| `Agent` or `Task` (dispatch a subagent) | a subagent tool if your setup has one; otherwise run the piece in the main session |
+| `TodoWrite` | Copilot's plan surface, plus `docs/analysis/` |
 
-## Re-apply, don't reload (skills don't dedup on Copilot)
+## The referee and independent runs
 
-Same caveat as OpenCode: Causal Powers **re-fires per analytical request** (a new
-spec, a new cut, a re-run all re-trigger the relevant skill — this is deliberate),
-but Copilot has **no harness bookkeeping of what's already in context**. The
-`skill` tool re-injects a skill's **full body** every time you call it, so the
-failure mode is reloading the same skill a dozen-plus times in one session — token
-churn, not rigor.
+The `referee` agent definition is `agents/referee.md`. With no subagent tool, do
+the referee read in the main session after the scripts are written and before
+any result is reported, following that file. A shortlist of independent
+robustness runs is run one at a time.
 
-The rule:
+## Keep docs/analysis yourself
 
-- **Body still in context?** Don't call the `skill` tool — **narrate** the
-  re-application ("re-applying `causal-identification` (still loaded)") and proceed.
-- **Body scrolled out** (long session, post-compact, can't see it)? *Then* reload
-  it via the `skill` tool.
-- One batch loaded at the top of a turn is fine; re-loading that batch on **every**
-  turn is the anti-pattern.
-
-This is the Copilot-specific enforcement of the *re-apply-don't-reload* line in the
-always-on discipline block (`AGENTS.md`).
-
-## Subagent fan-out degrades to inline
-
-`executing-analysis-plans` fans **independent** work (the chosen ~3 robustness
-specs, alternative designs, subsample cuts, placebo tests) out to parallel
-subagents on Claude Code. If your Copilot setup exposes no subagent/task tool, the
-fan-out **degrades to inline** — run the chosen specs one at a time in the current
-session, still bounded to ~3, each validated with the `data-contracts` checks. This
-is the *inline* arm of the execution-mode choice `executing-analysis-plans` already
-presents; the one-spec and `referee` recipes still apply, you just run
-them yourself rather than dispatching them.
-
-## Maintain docs/analysis yourself
-
-With no resumability hook, keep `docs/analysis/index.yaml` and the YAML records it
-names current, then **flush them before you compact or end a session**, so a fresh
-Copilot session resumes from the index instead of rereading a giant plan.
+Open `docs/analysis/index.yaml` first in a new session, keep it and the records
+it names current as you work, and flush them before you compact or end a session.

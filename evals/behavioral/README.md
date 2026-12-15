@@ -98,7 +98,7 @@ Arms (both run via `claude -p` in a scratch dir containing only `data/`):
   guaranteed surface; skill bodies add depth on top when they are read.
 - **plugin** — the task with the REAL plugin (hooks + skills + agents) installed
   into its own isolated config, replicating the marketplace layout. This is the
-  product arm — the card and trigger evals measure layers; this measures the
+  product arm — the card arm measures one layer; this measures the
   system. Each record carries `plugin_card_injected` / `plugin_router_fired`
   wiring proof.
 

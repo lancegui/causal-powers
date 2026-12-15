@@ -48,7 +48,9 @@ if [ -n "$local_version" ]; then
   remote_version=$(cat "$cache" 2>/dev/null || true)
   case "$remote_version" in
     ''|*[!0-9.]*) : ;;  # empty or unparsable — stay silent
-    *) if [ "$remote_version" != "$local_version" ]; then
+    *) newest="$(printf '%s\n%s\n' "$local_version" "$remote_version" | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)"
+       # warn only when the published version is the newer one: a development copy ahead of main is not stale
+       if [ "$remote_version" != "$local_version" ] && [ "$newest" = "$remote_version" ]; then
          version_note=$'\n\n'"⚠️ **Plugin stale:** this session loaded causal-powers v${local_version} but v${remote_version} is published. Tell the user at the first natural moment: run /plugin update causal-powers@causal-powers, then restart Claude Code — skills and hooks only load at session start."
        fi ;;
   esac

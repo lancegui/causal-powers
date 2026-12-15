@@ -1,89 +1,92 @@
-<svg width="680" height="636" viewBox="0 0 680 636" role="img" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" dominant-baseline="middle">
-<title>The Causal Powers discipline flow</title>
-<desc>Any data, analysis, or figure request enters question-framing, which forks by what the decision needs into describing what is in the data (descriptive-evidence — stylized facts, trends, summary statistics, distributions, maps; often the whole deliverable), measuring an effect (reduced-form causal-identification), predicting an outcome to act on (predictive-modeling), or simulating a counterfactual (structural-estimation), passes a write-the-plan and get-approval gate, then executing-analysis-plans, data-preparation and data-contracts, result-verification, and analysis-review to ship. analysis-craft, analysis-checkpoints, and wrong-number-debugging run alongside. An always-on language profile sets the default language by task — R for analysis (cleaning, descriptive, causal, visualization, prediction), Python for web scraping, tooling, and deep learning, Julia for structural models.</desc>
-<defs>
-<marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8a8a8a"/></marker>
-</defs>
-<rect x="0" y="0" width="680" height="636" fill="#ffffff"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 640" width="920" height="640" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title>Causal Powers: each rule arrives at the moment its choice is made</title>
+  <rect x="0" y="0" width="920" height="640" fill="#ffffff"/>
 
-<text x="340" y="28" text-anchor="middle" font-size="15" font-weight="600" fill="#2a2a28">the causal powers flow</text>
+  <text x="30" y="38" font-size="20" font-weight="700" fill="#1b1b1b">Each rule arrives at the moment its choice is made</text>
+  <text x="30" y="60" font-size="13" fill="#555555">Hooks deliver short texts at fixed events. Nothing depends on the model choosing to load a skill.</text>
 
-<rect x="40" y="44" width="600" height="44" rx="8" fill="#F1F1EE" stroke="#BFBFB8" stroke-width="1.4"/>
-<text x="340" y="58" text-anchor="middle" font-size="11" fill="#666666">always-on layer · discipline card · trigger router · re-fires on every request</text>
-<text x="340" y="74" text-anchor="middle" font-size="11" fill="#666666">language profile · R: analysis · Python: scraping, deep-learning · Julia: structural</text>
+  <!-- column heads -->
+  <text x="30" y="92" font-size="11" font-weight="700" fill="#777777" letter-spacing="1">THE MOMENT</text>
+  <text x="250" y="92" font-size="11" font-weight="700" fill="#777777" letter-spacing="1">WHAT REACHES THE MODEL</text>
+  <text x="730" y="92" font-size="11" font-weight="700" fill="#777777" letter-spacing="1">DELIVERED BY</text>
+  <line x1="30" y1="100" x2="890" y2="100" stroke="#cccccc" stroke-width="1"/>
 
-<rect x="250" y="92" width="180" height="32" rx="16" fill="#F1F1EE" stroke="#BFBFB8" stroke-width="1.4"/>
-<text x="340" y="108" text-anchor="middle" font-size="11" fill="#555555">any data, analysis, or figure</text>
-<path d="M340,124 L340,139" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#ah)"/>
+  <!-- spine -->
+  <line x1="46" y1="128" x2="46" y2="560" stroke="#4477aa" stroke-width="2"/>
 
-<rect x="248" y="140" width="184" height="46" rx="7" fill="#E6F1FB" stroke="#2563A8" stroke-width="1.4"/>
-<text x="340" y="159" text-anchor="middle" font-size="13" font-weight="600" fill="#0C447C">question-framing</text>
-<text x="340" y="175" text-anchor="middle" font-size="11" fill="#2c5c8c">estimand · unit · decision</text>
+  <!-- row 1 -->
+  <circle cx="46" cy="128" r="7" fill="#4477aa"/>
+  <text x="66" y="126" font-size="14" font-weight="700" fill="#1b1b1b">Session starts</text>
+  <text x="66" y="144" font-size="12" fill="#555555">or resumes, or compacts</text>
+  <text x="250" y="126" font-size="13" fill="#1b1b1b">The card of principles and the index of reference files.</text>
+  <text x="250" y="144" font-size="13" fill="#1b1b1b">Where the work stood, read from docs/analysis/index.yaml.</text>
+  <text x="730" y="126" font-size="12" fill="#555555" font-family="Menlo, Consolas, monospace">session-start</text>
+  <text x="730" y="144" font-size="12" fill="#555555" font-family="Menlo, Consolas, monospace">plan-resume</text>
+  <line x1="66" y1="162" x2="890" y2="162" stroke="#eeeeee" stroke-width="1"/>
 
-<text x="340" y="206" text-anchor="middle" font-size="11" font-style="italic" fill="#6b6b6b">what does the decision need?</text>
-<path d="M314,189 C232,205 166,214 116,227" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#ah)"/>
-<path d="M330,189 C307,206 283,214 266,227" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#ah)"/>
-<path d="M350,189 C373,206 397,214 414,227" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#ah)"/>
-<path d="M366,189 C448,205 514,214 564,227" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#ah)"/>
-<text x="112" y="223" text-anchor="middle" font-size="11" fill="#6b6b6b">describe what's there</text>
-<text x="264" y="223" text-anchor="middle" font-size="11" fill="#6b6b6b">measure an effect</text>
-<text x="416" y="223" text-anchor="middle" font-size="11" fill="#6b6b6b">predict an outcome</text>
-<text x="568" y="223" text-anchor="middle" font-size="11" fill="#6b6b6b">simulate a counterfactual</text>
+  <!-- row 2 -->
+  <circle cx="46" cy="190" r="7" fill="#4477aa"/>
+  <text x="66" y="188" font-size="14" font-weight="700" fill="#1b1b1b">You type a request</text>
+  <text x="66" y="206" font-size="12" fill="#555555">your words only, not pastes</text>
+  <text x="250" y="188" font-size="13" fill="#1b1b1b">One short rule when you ask to check numbers, say a number</text>
+  <text x="250" y="206" font-size="13" fill="#1b1b1b">looks wrong, ask for a looked-up date, or ask for a referee read.</text>
+  <text x="730" y="188" font-size="12" fill="#555555" font-family="Menlo, Consolas, monospace">prompt-nudges</text>
+  <line x1="66" y1="224" x2="890" y2="224" stroke="#eeeeee" stroke-width="1"/>
 
-<rect x="40" y="232" width="144" height="52" rx="7" fill="#DCEFF5" stroke="#3E8DA8" stroke-width="1.4"/>
-<text x="112" y="252" text-anchor="middle" font-size="13" font-weight="600" fill="#1E6E88">descriptive</text>
-<text x="112" y="269" text-anchor="middle" font-size="11" fill="#3E7E96">descriptive-evidence</text>
-<rect x="192" y="232" width="144" height="52" rx="7" fill="#D9F2EE" stroke="#0E8C74" stroke-width="1.4"/>
-<text x="264" y="252" text-anchor="middle" font-size="13" font-weight="600" fill="#0E6E5C">reduced-form</text>
-<text x="264" y="269" text-anchor="middle" font-size="11" fill="#2a7a68">causal-identification</text>
-<rect x="344" y="232" width="144" height="52" rx="7" fill="#F4E3F1" stroke="#B05CA8" stroke-width="1.4"/>
-<text x="416" y="252" text-anchor="middle" font-size="13" font-weight="600" fill="#8E3E86">predictive</text>
-<text x="416" y="269" text-anchor="middle" font-size="11" fill="#9a5492">predictive-modeling</text>
-<rect x="496" y="232" width="144" height="52" rx="7" fill="#EEEDFE" stroke="#6E63D6" stroke-width="1.4"/>
-<text x="568" y="252" text-anchor="middle" font-size="13" font-weight="600" fill="#534AB7">structural</text>
-<text x="568" y="269" text-anchor="middle" font-size="11" fill="#5a52a8">structural-estimation</text>
+  <!-- row 3 -->
+  <circle cx="46" cy="252" r="7" fill="#4477aa"/>
+  <text x="66" y="250" font-size="14" font-weight="700" fill="#1b1b1b">First new script</text>
+  <text x="66" y="268" font-size="12" fill="#555555">once per language</text>
+  <text x="250" y="250" font-size="13" fill="#1b1b1b">The write is refused once. The reason carries the author's script</text>
+  <text x="250" y="268" font-size="13" fill="#1b1b1b">voice, the econometric standards, and "ask before an open choice".</text>
+  <text x="730" y="250" font-size="12" fill="#555555" font-family="Menlo, Consolas, monospace">script-voice</text>
+  <line x1="66" y1="286" x2="890" y2="286" stroke="#eeeeee" stroke-width="1"/>
 
-<path d="M112,284 C180,300 250,309 305,317" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#ah)"/>
-<path d="M264,284 C290,301 313,309 329,317" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#ah)"/>
-<path d="M416,284 C392,301 369,309 353,317" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#ah)"/>
-<path d="M568,284 C500,300 430,309 375,317" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#ah)"/>
+  <!-- row 4 -->
+  <circle cx="46" cy="314" r="7" fill="#4477aa"/>
+  <text x="66" y="312" font-size="14" font-weight="700" fill="#1b1b1b">Code is run</text>
+  <text x="66" y="330" font-size="12" fill="#555555">holding choices not seen yet</text>
+  <text x="250" y="312" font-size="13" fill="#1b1b1b">A referee agent reads the scripts in the background and returns</text>
+  <text x="250" y="330" font-size="13" fill="#1b1b1b">at most five rows: ask, fix or disclose. Inline code is refused.</text>
+  <text x="730" y="312" font-size="12" fill="#555555" font-family="Menlo, Consolas, monospace">script-voice</text>
+  <text x="730" y="330" font-size="12" fill="#555555" font-family="Menlo, Consolas, monospace">agents/referee.md</text>
+  <line x1="66" y1="348" x2="890" y2="348" stroke="#eeeeee" stroke-width="1"/>
 
-<rect x="235" y="318" width="210" height="56" rx="7" fill="#FBEFD6" stroke="#C08A2E" stroke-width="1.4"/>
-<text x="340" y="336" text-anchor="middle" font-size="13" font-weight="600" fill="#8A5B00">write the plan, get approval</text>
-<text x="340" y="353" text-anchor="middle" font-size="11" fill="#8a6a2e">pre-analysis plan · model card</text>
-<text x="340" y="367" text-anchor="middle" font-size="11" fill="#8a6a2e">or everyday plan</text>
-<path d="M340,374 L340,389" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#ah)"/>
+  <!-- row 5 -->
+  <circle cx="46" cy="376" r="7" fill="#4477aa"/>
+  <text x="66" y="374" font-size="14" font-weight="700" fill="#1b1b1b">Web search, commit</text>
+  <text x="66" y="392" font-size="12" fill="#555555">the first of each</text>
+  <text x="250" y="374" font-size="13" fill="#1b1b1b">Before collecting data: define the universe, count each source,</text>
+  <text x="250" y="392" font-size="13" fill="#1b1b1b">never call a search complete. Before a commit: no raw data, no secrets.</text>
+  <text x="730" y="374" font-size="12" fill="#555555" font-family="Menlo, Consolas, monospace">script-voice</text>
+  <line x1="66" y1="410" x2="890" y2="410" stroke="#eeeeee" stroke-width="1"/>
 
-<rect x="240" y="390" width="200" height="46" rx="7" fill="#E6F1FB" stroke="#2563A8" stroke-width="1.4"/>
-<text x="340" y="409" text-anchor="middle" font-size="13" font-weight="600" fill="#0C447C">executing-analysis-plans</text>
-<text x="340" y="425" text-anchor="middle" font-size="11" fill="#2c5c8c">drive it · fan to subagents</text>
-<path d="M340,436 L340,451" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#ah)"/>
+  <!-- row 6 -->
+  <circle cx="46" cy="438" r="7" fill="#4477aa"/>
+  <text x="66" y="436" font-size="14" font-weight="700" fill="#1b1b1b">A subagent starts</text>
+  <text x="66" y="454" font-size="12" fill="#555555">it cannot ask you</text>
+  <text x="250" y="436" font-size="13" fill="#1b1b1b">Return an open choice to the dispatcher. Return every candidate</text>
+  <text x="250" y="454" font-size="13" fill="#1b1b1b">for a looked-up fact. Report the Choices I made table.</text>
+  <text x="730" y="436" font-size="12" fill="#555555" font-family="Menlo, Consolas, monospace">subagent-context</text>
+  <line x1="66" y1="472" x2="890" y2="472" stroke="#eeeeee" stroke-width="1"/>
 
-<rect x="215" y="452" width="250" height="46" rx="7" fill="#E6F1FB" stroke="#2563A8" stroke-width="1.4"/>
-<text x="340" y="471" text-anchor="middle" font-size="13" font-weight="600" fill="#0C447C">data-preparation → data-contracts</text>
-<text x="340" y="487" text-anchor="middle" font-size="11" fill="#2c5c8c">build · assert joins · reconcile</text>
-<path d="M340,498 L340,513" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#ah)"/>
+  <!-- row 7 -->
+  <circle cx="46" cy="500" r="7" fill="#ee6677"/>
+  <text x="66" y="498" font-size="14" font-weight="700" fill="#1b1b1b">The reply</text>
+  <text x="66" y="516" font-size="12" fill="#555555">held once if incomplete</text>
+  <text x="250" y="498" font-size="13" fill="#1b1b1b">The referee has reported and each row is answered. The reply</text>
+  <text x="250" y="516" font-size="13" fill="#1b1b1b">carries a Choices I made table, defaults included.</text>
+  <text x="730" y="498" font-size="12" fill="#555555" font-family="Menlo, Consolas, monospace">stop-gate</text>
+  <line x1="66" y1="534" x2="890" y2="534" stroke="#eeeeee" stroke-width="1"/>
 
-<rect x="248" y="514" width="184" height="46" rx="7" fill="#E2F1DA" stroke="#5A9E45" stroke-width="1.4"/>
-<text x="340" y="533" text-anchor="middle" font-size="13" font-weight="600" fill="#3E7B2E">result-verification</text>
-<text x="340" y="549" text-anchor="middle" font-size="11" fill="#46743a">reconcile · reproduce · attack</text>
-<path d="M340,560 L340,575" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#ah)"/>
+  <!-- row 8 -->
+  <circle cx="46" cy="560" r="7" fill="#ffffff" stroke="#4477aa" stroke-width="2"/>
+  <text x="66" y="558" font-size="14" font-weight="700" fill="#1b1b1b">When depth is needed</text>
+  <text x="66" y="576" font-size="12" fill="#555555">read by path, or typed by you</text>
+  <text x="250" y="558" font-size="13" fill="#1b1b1b">Fourteen reference files of at most 1,500 words, and six commands:</text>
+  <text x="250" y="576" font-size="13" fill="#1b1b1b">roadmap, referee, choices, check, voice, tidy.</text>
+  <text x="730" y="558" font-size="12" fill="#555555" font-family="Menlo, Consolas, monospace">skills/</text>
 
-<rect x="252" y="576" width="176" height="34" rx="17" fill="#E2F1DA" stroke="#5A9E45" stroke-width="1.4"/>
-<text x="340" y="593" text-anchor="middle" font-size="13" font-weight="600" fill="#3E7B2E">analysis-review → ship</text>
-
-<rect x="44" y="390" width="146" height="46" rx="7" fill="#F1F1EE" stroke="#BFBFB8" stroke-width="1.4"/>
-<text x="117" y="409" text-anchor="middle" font-size="13" font-weight="600" fill="#555555">analysis-craft</text>
-<text x="117" y="425" text-anchor="middle" font-size="11" fill="#666666">minimal, surgical</text>
-<path d="M190,413 L238,413" stroke="#8a8a8a" stroke-width="1.2" stroke-dasharray="3 3"/>
-
-<rect x="480" y="390" width="160" height="46" rx="7" fill="#FBE3E0" stroke="#D06A5C" stroke-width="1.4"/>
-<text x="560" y="409" text-anchor="middle" font-size="12.5" font-weight="600" fill="#B23A2E">analysis-checkpoints</text>
-<text x="560" y="425" text-anchor="middle" font-size="11" fill="#a84a3e">stop: design / sample</text>
-<path d="M442,413 L478,413" stroke="#8a8a8a" stroke-width="1.2" stroke-dasharray="3 3"/>
-
-<rect x="480" y="452" width="160" height="46" rx="7" fill="#FBE0DD" stroke="#C9483A" stroke-width="1.4"/>
-<text x="560" y="471" text-anchor="middle" font-size="12" font-weight="600" fill="#A8342A">wrong-number-debugging</text>
-<text x="560" y="487" text-anchor="middle" font-size="11" fill="#a8443a">number off → bisect</text>
-<path d="M466,475 L478,475" stroke="#8a8a8a" stroke-width="1.2" stroke-dasharray="3 3"/>
+  <line x1="30" y1="600" x2="890" y2="600" stroke="#cccccc" stroke-width="1"/>
+  <text x="30" y="622" font-size="12" fill="#555555">Result verification runs only when you ask. Every hook has a kill switch: CAUSAL_POWERS_DISABLED_HOOKS.</text>
 </svg>
