@@ -20,7 +20,7 @@ words_of_context() { text_of_context | wc -w | tr -d ' '; }
 chars_of() { python3 -c 'import sys; print(len(sys.stdin.read()))'; }
 
 # the always-on card (line 1 is the editing comment)
-check "card (session-context.md)" "$(sed 1d "$ROOT/hooks/session-context.md" | wc -w | tr -d ' ')" 1215
+check "card (session-context.md)" "$(sed 1d "$ROOT/hooks/session-context.md" | wc -w | tr -d ' ')" 900
 
 # the card as injected by hooks/session-start: wrapper included, and the stale-version note
 # simulated at its longest realistic form (both versions 12 characters long)

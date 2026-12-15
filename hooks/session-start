@@ -28,16 +28,10 @@ context_file="${SCRIPT_DIR}/session-context.md"
 # line 1 of the card is an editing comment for maintainers: keep it in the file, do not inject it
 content=$(awk 'NR == 1 && /^<!--/ { next } { print }' "$context_file" 2>/dev/null || echo "Causal Powers is installed.")
 
-# The reference files are not model-invocable skills: give their absolute directory and names,
-# so a reference can be read by path. Commands are typed by the user, listed for completeness.
+# The reference files are not model-invocable skills, and the card indexes them by a relative
+# path: add the absolute directory so one can be read by path. Commands are typed by the user.
 root="$(cd "${SCRIPT_DIR}/.." && pwd)"
-refs=""
-for f in "${root}"/skills/*/SKILL.md; do
-  [ -f "$f" ] || continue
-  grep -q '\$ARGUMENTS' "$f" 2>/dev/null && continue
-  refs="${refs:+${refs}, }$(basename "$(dirname "$f")")"
-done
-[ -n "$refs" ] && content="${content}"$'\n\n'"Reference files: ${root}/skills/<name>/SKILL.md, where <name> is one of: ${refs}. Commands the user types: /causal-powers:roadmap, :referee, :choices, :check, :voice, :tidy."
+[ -d "${root}/skills" ] && content="${content}"$'\n\n'"The reference files are under ${root}/skills/. Commands the user types: /causal-powers:roadmap, :referee, :choices, :check, :voice, :tidy."
 
 # Stale-version warning (cached daily, fail-silent). A session loads skills and
 # hooks once at start, so a stale install silently misses every fix — the exact

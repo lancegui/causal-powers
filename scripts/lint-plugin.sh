@@ -6,7 +6,8 @@
 # "path:pattern  # reason" per line; a hit is allowed when its path matches and the pattern is in the line.
 # FAIL on any sentence of 8+ words that appears in two source files; on a skills/ markdown file over
 # 1,500 words or naming a retired skill or agent; on a SKILL.md whose disable-model-invocation flag is
-# wrong (true everywhere except descriptive-evidence and figure-craft); on skills/ over 18,000 words.
+# wrong (true everywhere except descriptive-evidence and figure-craft); on skills/ over 18,000 words;
+# on a reference file missing from the card's index, or an index entry with no file.
 # Run: bash scripts/lint-plugin.sh   (exit 0 = no failures)
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -119,6 +120,18 @@ for p, text in files:
         if hidden == (skill in INVOCABLE):
             fails += 1
             print(f"FAIL  {p}: disable-model-invocation must be {'absent' if skill in INVOCABLE else 'true'}")
+# the card's index names every reference file and nothing else
+card = open("hooks/session-context.md", encoding="utf-8").read()
+index = card.split("## Reference files", 1)[-1].split("\n## ", 1)[0] if "## Reference files" in card else ""
+indexed = set(re.findall(r"(?<![/\w-])`([a-z][a-z-]+)`", index))
+refs = {p.split("/")[1] for p, t in files
+        if p.startswith("skills/") and p.endswith("/SKILL.md") and p.count("/") == 2 and "$ARGUMENTS" not in t}
+for name in sorted(refs - indexed):
+    fails += 1
+    print(f"FAIL  hooks/session-context.md: index is missing reference {name}")
+for name in sorted(indexed - refs):
+    fails += 1
+    print(f"FAIL  hooks/session-context.md: index names {name}, which is not a reference file")
 if total > 18000:
     fails += 1
     print(f"FAIL  skills/: {total} words in all (cap 18000)")

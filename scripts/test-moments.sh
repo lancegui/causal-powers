@@ -329,9 +329,9 @@ out="$(prompt_p nud 'verify these numbers' | CAUSAL_POWERS_DISABLED_HOOKS=prompt
 
 ################ reference files: their directory reaches the main session and every subagent ################
 run "$SS" '{"session_id":"refs1","source":"startup"}'
-printf '%s' "$out" | grep -q "Reference files: $ROOT/skills/<name>/SKILL.md" && ok "session start names the reference directory" || bad "session start names the reference directory"
-printf '%s' "$out" | grep -q 'one of: analysis-checkpoints, .*wrong-number-debugging\.' && ok "session start lists the references" || bad "session start lists the references"
-printf '%s' "$out" | grep -Eq 'one of: [^.]*(roadmap|tidy|voice|choices|check|referee)[,.]' && bad "typed commands are not listed as references" || ok "typed commands are not listed as references"
+printf '%s' "$out" | grep -q "The reference files are under $ROOT/skills/" && ok "session start names the reference directory" || bad "session start names the reference directory"
+printf '%s' "$out" | grep -q 'Reference files (`skills/<name>/SKILL.md`)' && ok "the card carries the index of references" || bad "the card carries the index of references"
+printf '%s' "$out" | grep -q 'standing answers' && ok "the card carries the author's standing answers" || bad "the card carries the author's standing answers"
 run "$ROOT/hooks/subagent-context" '{}'
 printf '%s' "$out" | grep -q "$ROOT/skills/<name>/SKILL.md" && ok "subagent start names the reference directory" || bad "subagent start names the reference directory"
 
