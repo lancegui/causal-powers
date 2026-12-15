@@ -14,6 +14,17 @@
     !all(is.na(x[[n]])) && any(nzchar(as.character(x[[n]]))), logical(1))]
   if (length(bad)) stop(label, " missing: ", paste(bad, collapse=", "))
 }
+# what is kept of a fitted model: its size and how its standard errors were computed, never
+# the object (a fixest model carries residuals and fitted values for every row)
+.rr_fit_summary <- function(model) {
+  if (is.null(model)) return(NULL)
+  if (!inherits(model, "fixest")) return(if (is.list(model) && !is.object(model)) model else NULL)
+  # the attribute is vcov_type in fixest 0.13 and later, type before
+  vc <- attr(model$cov.scaled, "vcov_type")
+  if (is.null(vc)) vc <- attr(model$cov.scaled, "type")
+  list(nobs=stats::nobs(model),
+    vcov_type=if (is.null(vc)) NA_character_ else as.character(vc))
+}
 .rr_slug <- function(x) {
   out <- gsub("(^-+|-+$)", "", gsub("[^A-Za-z0-9._-]+", "-", x))
   if (!nzchar(out)) stop("empty outcome/family key"); out
@@ -48,8 +59,13 @@ register_regression_result <- function(
       !identical(digest::digest(estimation_data, "sha256"), estimation_data_sha256))
     stop("estimation data missing or identity mismatch")
 
+  # the frame the model saw may be a subset of the build file, so its hash is recorded under
+  # its own name with its row count; the build file keeps its own path and hash
+  frame_rows <- nrow(estimation_data)
+  fit <- .rr_fit_summary(model)
   code_text <- paste(readLines(code_path, warn=FALSE), collapse="\n")
   code_sha <- digest::digest(code_text, "sha256", serialize=FALSE)
+  # the payload keeps the key estimation_data_sha256 so result IDs match earlier registries
   payload <- list(outcome=outcome, family=result_family, spec=spec,
     data_build=data_build[c("id","sha256")],
     estimation_data_sha256=estimation_data_sha256, code_sha256=code_sha,
@@ -88,8 +104,10 @@ register_regression_result <- function(
   current_ids <- current_ids[!is.na(current_ids)]
   bundle_valid <- function(id) {
     b <- store$results[[id]]
-    !is.null(b) && !is.null(b$model) && !is.null(b$code$content) &&
-      nzchar(b$code$content) && !is.null(b$estimation_data_sha256)
+    # bundles written before the model object was dropped use the older field names
+    !is.null(b) && !is.null(b$estimates) && !is.null(b$code$content) &&
+      nzchar(b$code$content) &&
+      !(is.null(b$estimation_frame_sha256) && is.null(b$estimation_data_sha256))
   }
   missing_current <- current_ids[
     !vapply(current_ids, bundle_valid, logical(1))]
@@ -116,18 +134,20 @@ register_regression_result <- function(
   entry <- list(result_id=result_id, run_id=run_id, saved_as=role,
     created_at=created_at, change_reason=change_reason, outcome=outcome,
     result_family=result_family, spec=spec, data_build_id=data_build$id,
-    estimation_data_sha256=estimation_data_sha256,
-    estimation_data_path=data_build$path, code_sha256=code_sha,
+    build_path=data_build$path,
+    estimation_frame_sha256=estimation_data_sha256,
+    estimation_frame_rows=frame_rows, fit=fit, code_sha256=code_sha,
     store_path=store_path, predecessor_result_id=predecessor,
     software=list(R=R.version.string,
       fixest=if (requireNamespace("fixest", quietly=TRUE))
         as.character(utils::packageVersion("fixest")) else NA_character_))
   if (is.null(store$results[[result_id]]))
     store$results[[result_id]] <- list(metadata=entry, data_build_id=data_build$id,
-      estimation_data_sha256=estimation_data_sha256,
-      estimation_data_path=data_build$path,
+      build_path=data_build$path,
+      estimation_frame_sha256=estimation_data_sha256,
+      estimation_frame_rows=frame_rows,
       code=list(path=code_path, sha256=code_sha, content=code_text),
-      estimates=estimates, model=model)
+      estimates=estimates, fit=fit)
   store$data_builds[[data_build$id]] <- data_build
   if (role=="current" && !is.null(predecessor) && predecessor != result_id)
     store$attempted_transitions[[length(store$attempted_transitions)+1L]] <- list(

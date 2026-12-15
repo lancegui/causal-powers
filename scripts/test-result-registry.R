@@ -48,12 +48,24 @@ stopifnot(id2 != id1,
   !is.null(readRDS("docs/analysis/results-archive.rds")$results[[id1]]$code$content))
 archive <- readRDS("docs/analysis/results-archive.rds")
 old_bundle <- archive$results[[id1]]
-stopifnot(is.null(archive$estimation_data),
-  old_bundle$estimation_data_path=="panel.csv",
-  identical(old_bundle$estimation_data_sha256, digest(d, "sha256")))
+stopifnot(is.null(archive$estimation_data), is.null(old_bundle$model),
+  old_bundle$build_path=="panel.csv",
+  identical(old_bundle$estimation_frame_sha256, digest(d, "sha256")),
+  old_bundle$estimation_frame_rows==nrow(d))
 old_refit <- feols(y~treat|id+time, d, cluster=~id)
 stopifnot(identical(unname(coef(old_refit)["treat"]),
-  unname(old_bundle$model$coefficients["treat"])))
+  old_bundle$estimates$estimate[old_bundle$estimates$term=="treat"]),
+  old_bundle$fit$nobs==nobs(old_refit), grepl("id", old_bundle$fit$vcov_type),
+  cur1$outcomes$y$families$main$current$fit$nobs==nobs(old_refit),
+  cur1$outcomes$y$families$main$current$estimation_frame_rows==nrow(d))
+# an archive written before the model object was dropped still counts as valid
+legacy <- archive
+legacy$results[[id2]]$model <- old_refit
+legacy$results[[id2]]$estimation_data_sha256 <- legacy$results[[id2]]$estimation_frame_sha256
+legacy$results[[id2]]$estimation_frame_sha256 <- NULL
+saveRDS(legacy, "docs/analysis/results-archive.rds")
+stopifnot(run(reason="requested revised outcome", id="3b", data=d2)$action=="identical-rerun")
+saveRDS(archive, "docs/analysis/results-archive.rds")
 
 invisible(run(family="regional", reason="supporting", id="4", data=d2))
 invisible(run(outcome="z", reason="other outcome", id="5", data=d2,

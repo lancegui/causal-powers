@@ -105,8 +105,10 @@ others.
 
 Small projects create two bookkeeping files: a concise
 `docs/analysis/results.yaml` current view and one consolidated
-`results-archive.rds`. The archive retains the exact estimation data, model,
-source code content, and predecessor needed to recover an older result. Failed
+`results-archive.rds`. The archive retains the coefficient table, N, the
+standard-error type, the build file's path and hash, the hash and row count of
+the frame the model saw, the source code content, and the predecessor needed to
+rerun an older result. It stores neither the data nor the model object. Failed
 runs leave current untouched, experimental alternatives do not replace main,
 and identical reruns add no history. Shared data-build provenance is recorded
 once. See the

@@ -9,15 +9,18 @@ Small projects use two generated files:
 
 - `docs/analysis/results.yaml`: concise current view with shared data builds
   and one current pointer per outcome/result family.
-- `docs/analysis/results-archive.rds`: consolidated models, estimates,
-  actual source content, predecessors, and experiments keyed by result ID.
-  It never stores the estimation data: each result records the data's hash
-  and the path of the build it came from.
+- `docs/analysis/results-archive.rds`: consolidated estimates, actual source
+  content, predecessors, and experiments keyed by result ID. It stores neither
+  the estimation data nor the model object. Each result records the build
+  file (`build_path`, with its own hash under `data_builds`), the frame the
+  model saw (`estimation_frame_sha256`, `estimation_frame_rows`), the
+  coefficient table, and `fit` (N used and the standard-error type). The frame
+  can be a subset of the build file, so its hash is not the file's hash.
 
 Each current entry includes the outcome group and exact fitted outcome
 expression, treatment, formula, sample, window,
-controls, fixed effects, weights, clustering, estimator, data build, actual
-estimation-data hash and path, code/output identity, run ID, and change reason. Main and
+controls, fixed effects, weights, clustering, estimator, data build, the
+estimation frame's hash and row count, N used, code/output identity, run ID, and change reason. Main and
 supporting families can remain current together.
 
 The helper validates the build hash, required spec, finite estimates, fitted
@@ -69,7 +72,18 @@ current <- yaml::read_yaml("docs/analysis/results.yaml")
 id <- current$outcomes$employment_rate$families[["main-did"]]$current$result_id
 archive <- readRDS("docs/analysis/results-archive.rds")
 bundle <- archive$results[[id]]
-bundle$estimation_data_path     # rebuild the estimation frame from this build
-bundle$estimation_data_sha256   # digest::digest(frame, "sha256") must match
-code <- bundle$code$content
+bundle$build_path                # the build file; its hash is in archive$data_builds
+bundle$estimation_frame_sha256   # digest::digest(frame, "sha256") after the script's filters
+bundle$estimation_frame_rows     # rows in that frame; bundle$fit$nobs is the N the model used
+bundle$estimates                 # term, estimate, std_error
+code <- bundle$code$content      # rerun this on the build file to get the model back
+```
+
+Bundles saved by an earlier version of the helper also hold the `fixest` object
+under `model` and name the frame hash `estimation_data_sha256`; they stay valid.
+To shrink such an archive, drop the objects once:
+
+```r
+archive$results <- lapply(archive$results, function(b) { b$model <- NULL; b })
+saveRDS(archive, "docs/analysis/results-archive.rds")
 ```
