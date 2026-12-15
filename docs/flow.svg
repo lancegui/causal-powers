@@ -3,7 +3,7 @@
   <rect x="0" y="0" width="920" height="640" fill="#ffffff"/>
 
   <text x="30" y="38" font-size="20" font-weight="700" fill="#1b1b1b">Each rule arrives at the moment its choice is made</text>
-  <text x="30" y="60" font-size="13" fill="#555555">Hooks deliver short texts at fixed events. Nothing depends on the model choosing to load a skill.</text>
+  <text x="30" y="60" font-size="13" fill="#555555">Hooks deliver short texts at fixed events.</text>
 
   <!-- column heads -->
   <text x="30" y="92" font-size="11" font-weight="700" fill="#777777" letter-spacing="1">THE MOMENT</text>

@@ -62,7 +62,7 @@ Typed by you. The model does not invoke them on its own.
 
 ## How it works
 
-Rules reach the model at fixed moments, through hooks, and not through skills it has to choose to load. Field evals on realistic requests showed the skills loaded in about 3 of 124 sessions and changed little when they did. Every measured change in behavior came from a short text delivered at a fixed event. Version 1.0 is organized around that finding.
+Each rule reaches the model at a fixed moment, through a hook.
 
 | Moment | What reaches the model | Hook |
 |---|---|---|
