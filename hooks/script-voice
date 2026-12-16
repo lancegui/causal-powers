@@ -19,9 +19,13 @@
 #    background. More pending files run later in the same user turn: before the dispatch they
 #    join the request, which is made again with every file; after it they are late
 #    (cp-ref-late) and one more read is asked for, once (hooks/text/referee-again.md), so a
-#    scratch script that ran first does not leave the build script unread. hooks/prompt-nudges
-#    resets the turn markers; hooks/stop-gate holds the reply if a requested read was never
-#    dispatched.
+#    scratch script that ran first does not leave the build script unread. The main model was
+#    asked (cp-ref-asked), dispatched nothing, and starts another run: that run is refused, once
+#    per request (cp-ref-refused), with every file not yet read, so the referee sees the code
+#    before more is built on it (hooks/text/referee-refuse.md). A run sent in the same message as
+#    the one that raised the request is let through: the model had not seen it yet. Claude Code
+#    only; a dispatch clears both markers. hooks/prompt-nudges resets the turn markers;
+#    hooks/stop-gate holds the reply if a requested read was never dispatched.
 # 4. Inline code (Bash). Rscript -e, julia -e, python -c, a heredoc or pipe into the
 #    interpreter, and a script created by shell redirection never pass Write/Edit, so no choice
 #    line is recorded and the referee has no file to read. Such a call is denied, every time,
@@ -109,6 +113,19 @@ choice_lines() {
     | grep -Ef <(grep -vE '^[[:space:]]*(#|$)' "${text_dir}/choice-patterns" 2>/dev/null) 2>/dev/null
 }
 
+# the main model is being asked for the referee: remember which call raised the request
+mark_asked() { local id; id="$(field tool_use_id)"; printf '%s' "${id:-unknown}" 2>/dev/null > "${tmp}/cp-ref-asked-${session_id}"; }
+# were two tool calls sent in one message? Read from the transcript, which may lag: not found is no
+message_of() {
+  grep -F "\"$1\"" "$transcript" 2>/dev/null | grep -E '"type":[[:space:]]*"tool_use"' | grep -v '"type":[[:space:]]*"api-request-blob"' \
+    | grep -oE '"id":[[:space:]]*"msg_[^"]*"' | head -1
+}
+same_message() {
+  local transcript a; transcript="$(field transcript_path)"
+  [ -n "$1" ] && [ -n "$2" ] && [ -r "$transcript" ] || return 1
+  a="$(message_of "$1")"; [ -n "$a" ] && [ "$a" = "$(message_of "$2")" ]
+}
+
 # a card is due when this agent has not been given it in the current compaction epoch
 card_due() {
   local seen; seen="$(cat "${tmp}/cp-card-$1-${session_id}-${agent_id}" 2>/dev/null)"
@@ -137,6 +154,7 @@ case "$tool" in
     case "$(field subagent_type)" in *referee*)
       if [ "$agent_id" = "main" ]; then
         : 2>/dev/null > "${tmp}/cp-ref-dispatched-${session_id}"
+        rm -f "${tmp}/cp-ref-asked-${session_id}" "${tmp}/cp-ref-refused-${session_id}" 2>/dev/null
         # a dispatch made after late files ran covers them
         [ -s "${tmp}/cp-ref-late-${session_id}" ] && { : 2>/dev/null > "${tmp}/cp-ref-late-dispatched-${session_id}"; }
       fi ;;
@@ -249,6 +267,22 @@ EOF
   [ "$agent_id" = "main" ] && { : 2>/dev/null > "${tmp}/cp-turn-code-${session_id}"; }
   pending="${tmp}/cp-ref-pending-${session_id}"
   requested="${tmp}/cp-ref-requested-${session_id}"
+
+  # asked for the referee, none dispatched since, and another run starts: refuse it once. Files
+  # still pending join the request, so one dispatch covers them all.
+  asked="${tmp}/cp-ref-asked-${session_id}"
+  refused="${tmp}/cp-ref-refused-${session_id}"
+  if [ "$agent_id" = "main" ] && [ "${CP_CLIENT:-}" != codex ] && [ -s "$asked" ] && [ ! -e "$refused" ] \
+     && ! same_message "$(cat "$asked" 2>/dev/null)" "$(field tool_use_id)"; then
+    open="$requested"; [ -e "${tmp}/cp-ref-dispatched-${session_id}" ] && open="${tmp}/cp-ref-late-${session_id}"
+    stop="$(cat "${text_dir}/referee-refuse.md" 2>/dev/null)"
+    if [ -n "$stop" ] && [ -s "$open" ] && : 2>/dev/null > "$refused"; then
+      [ -s "$pending" ] && cat "$pending" 2>/dev/null >> "$open" && sort -u -o "$open" "$open" 2>/dev/null && rm -f "$pending" 2>/dev/null
+      files="$(tr -d '\\"' < "$open" | awk 'NF' | paste -sd ',' - | sed 's/,/, /g')"
+      deny "${stop//\{files\}/$files}"
+      exit 0
+    fi
+  fi
   [ -s "$pending" ] || exit 0
   if [ "${CP_CLIENT:-}" = codex ] && [ -s "$requested" ]; then
     # Preserve earlier files if more code runs while Codex is reading the first batch.
@@ -266,6 +300,7 @@ EOF
       [ "$first" = 1 ] || exit 0
       ask="$(cat "${text_dir}/referee-again.md" 2>/dev/null)" && [ -n "$ask" ] || exit 0
       files="$(tr -d '\\"' < "$late" | awk 'NF' | paste -sd ',' - | sed 's/,/, /g')"
+      mark_asked
       context "${ask//\{files\}/$files}"
       exit 0
     fi
@@ -280,6 +315,7 @@ EOF
   [ "$agent_id" = "main" ] || exit 0
   ask="$(cat "${text_dir}/referee-request.md" 2>/dev/null)" && [ -n "$ask" ] || exit 0
   files="$(tr -d '\\"' < "$requested" | awk 'NF' | paste -sd ',' - | sed 's/,/, /g')"
+  mark_asked
   context "${ask//\{files\}/$files}"
   exit 0
 fi

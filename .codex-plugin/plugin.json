@@ -1,6 +1,6 @@
 {
   "name": "causal-powers",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Econometrics and data-analysis discipline delivered at the moments choices are made: an always-on card of principles, the author's script voice before the first script, a referee subagent that reads code with new sample, construction or estimation choices, a Choices I made table on every result, typed commands (roadmap, referee, choices, check, voice, tidy, consolidate), and short reference files for causal identification, structural estimation, prediction, descriptive evidence, data checks and figures. R, Julia, and Python.",
   "author": {
     "name": "Lance Gui",

@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Runs one Causal Powers hook and records what it did. hooks/hooks.json calls every hook through
+# this file: bash hooks/run <hook name>.
+#
+# WHY THIS EXISTS: a hook that stays silent leaves nothing in a transcript, and one that speaks
+# shows up as a tool error or stop feedback, so the user could not tell which check ran, what it
+# asked, or whether it was followed. Each call adds one tab-separated line to
+# ~/.causal-powers/log/<session id>.tsv (CAUSAL_POWERS_LOG_DIR moves it):
+#   time (UTC), hook, event, agent (main, or the subagent's type and id), outcome, rules, tool, subject
+# outcome: silent, told (text added), refused (tool call denied), held (reply blocked), error.
+# rules: the hooks/text/ files found in the output, so the log says what was sent, not what was meant.
+# subject: the file written, the first 100 characters of the command, or the agent dispatched.
+# skills/diagnose/scripts/hook_log.py prints the log. The log is local and quotes the project.
+#
+# The hook's stdout, stderr and exit status pass through unchanged, and a log that cannot be
+# written costs nothing. CAUSAL_POWERS_DISABLED_HOOKS=hook-log turns only the log off.
+
+set -uo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+hook="${1:-}"
+[ -n "$hook" ] && [ -f "${here}/${hook}" ] || exit 0
+payload="$(cat 2>/dev/null || true)"
+out="$(printf '%s' "$payload" | bash "${here}/${hook}")"; status=$?
+[ -n "$out" ] && printf '%s\n' "$out"
+
+record() {
+  case ",${CAUSAL_POWERS_DISABLED_HOOKS:-}," in *",hook-log,"*) return 0 ;; esac
+  export LC_ALL=C
+  umask 077
+  local dir sid agent outcome rules="" f sig subject tool tab=$'\t'
+  field() { printf '%s' "$payload" | grep -oE "\"$1\"[[:space:]]*:[[:space:]]*\"([^\"\\\\]|\\\\.)*\"" | head -1 | sed -E 's/^"[^"]*"[[:space:]]*:[[:space:]]*"(.*)"$/\1/'; }
+  sid="$(field session_id)"; sid="${sid//[^A-Za-z0-9_-]/}"
+  [ -n "$sid" ] || return 0
+  dir="${CAUSAL_POWERS_LOG_DIR:-${HOME:-}/.causal-powers/log}"
+  mkdir -p "$dir" || return 0
+
+  case "$out" in
+    '') outcome=silent ;;
+    *'"permissionDecision":"deny"'*) outcome=refused ;;
+    *'"decision": "block"'*) outcome=held ;;
+    *) outcome=told ;;
+  esac
+  [ "$status" = 0 ] || outcome=error
+
+  # a rule text is known by the opening words of its file, up to a {files} slot
+  if [ -n "$out" ]; then
+    for f in "${here}"/text/*.md; do
+      IFS= read -r sig < "$f" || [ -n "$sig" ] || continue
+      sig="${sig%%\{*}"; sig="${sig:0:60}"; sig="${sig//\"/\\\"}"
+      [ -n "$sig" ] || continue
+      case "$out" in *"$sig"*) f="${f##*/}"; rules="${rules:+${rules},}${f%.md}" ;; esac
+    done
+    [ -n "$rules" ] || rules="$hook"
+  fi
+
+  agent="$(field agent_id)"
+  if [ -n "$agent" ]; then agent="$(field agent_type):${agent}"; else agent=main; fi
+  tool="$(field tool_name)"
+  case "$tool" in
+    Bash) subject="$(field command)" ;;
+    Write|Edit) subject="$(field file_path)" ;;
+    Agent|Task) subject="$(field subagent_type)" ;;
+    *) subject="" ;;
+  esac
+  subject="$(printf '%s' "$subject" | sed -E 's/\\[ntr]/ /g; s/\\(.)/\1/g; s/[[:cntrl:]]/ /g')"
+  [ "$tool" = Bash ] && subject="${subject:0:100}"
+
+  printf '%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)${tab}${hook}${tab}$(field hook_event_name)${tab}${agent}${tab}${outcome}${tab}${rules}${tab}${tool}${tab}${subject}" >> "${dir}/${sid}.tsv"
+}
+( record ) >/dev/null 2>&1
+
+exit "$status"

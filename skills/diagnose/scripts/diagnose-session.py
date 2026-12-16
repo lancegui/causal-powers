@@ -5,12 +5,16 @@ import re
 import sys
 from datetime import datetime
 
+# python3 -I leaves the script's own folder off the path
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import hook_log
 from transcript import blocks, load, prompt_text, tool_uses
 
 # usage: python3 diagnose-session.py <session.jsonl> [output directory]
 # One row per human prompt: what the plugin delivered, what the model did after it, and whether
 # the reply carried a Choices I made table. Then the flags a machine can raise, each with the
-# transcript line that shows it. Writes timeline.json. Reads the transcript and changes nothing.
+# transcript line that shows it, then the hook log of the session when hooks/run kept one. Writes
+# timeline.json. Reads the transcript and changes nothing.
 
 SESSION = pathlib.Path(sys.argv[1]).expanduser().resolve()
 OUT = pathlib.Path(sys.argv[2]).expanduser() if len(sys.argv) > 2 else pathlib.Path.home() / ".causal-powers" / "diagnose" / SESSION.stem
@@ -359,7 +363,14 @@ for f in flags:
     print(f"  turn {f['turn']}  {f['flag']}  {f['at']}")
     print(f"           {f['note']}")
 print()
-print("not seen  a hook that ran and printed nothing leaves no record; the kill switch is visible only when a command names it")
+log_rows = hook_log.read(hook_log.find(SESSION.stem))
+if log_rows:
+    print(f"hook log  {hook_log.find(SESSION.stem)}")
+    print(hook_log.summary(log_rows))
+    print(hook_log.table(log_rows))
+else:
+    print("not seen  no hook log for this session: a hook that ran and printed nothing leaves no record")
+print("not seen  the kill switch is visible only when a command names it")
 
 OUT.mkdir(parents=True, exist_ok=True)
 (OUT / "timeline.json").write_text(json.dumps({"session": str(SESSION), "plugin_copy": str(PLUGIN), "cache_labels": labels,

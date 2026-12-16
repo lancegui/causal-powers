@@ -8,7 +8,7 @@
 # user typed: agent traffic is skipped, and a pasted block (fenced code, a table, quoted or
 # tab-separated lines, a <pasted...> block) is stripped before matching.
 #
-# A typed prompt also clears the per-turn markers (cp-ref-requested, -dispatched, -blocked,
+# A typed prompt also clears the per-turn markers (cp-ref-requested, -asked, -refused, -dispatched, -blocked,
 # cp-turn-code, cp-stop-choices-turn), so a user turn spans any task notifications inside it. Agent traffic
 # does not start a user turn. The kill-switch silences the nudges, not the reset. A referee
 # request that no referee answered is not dropped: its files go back to cp-ref-pending, so the
@@ -47,7 +47,7 @@ if [ -n "$sid" ]; then
     pending="${tmp}/cp-ref-pending-${sid}"
     cat "$late" >> "$pending" 2>/dev/null && sort -u -o "$pending" "$pending" 2>/dev/null
   fi
-  for m in cp-ref-requested cp-ref-dispatched cp-ref-blocked cp-ref-late cp-ref-late-dispatched cp-ref-blocked-late cp-turn-code cp-stop-choices-turn; do
+  for m in cp-ref-requested cp-ref-asked cp-ref-refused cp-ref-dispatched cp-ref-blocked cp-ref-late cp-ref-late-dispatched cp-ref-blocked-late cp-turn-code cp-stop-choices-turn; do
     rm -f "${tmp}/${m}-${sid}" 2>/dev/null
   done
 fi

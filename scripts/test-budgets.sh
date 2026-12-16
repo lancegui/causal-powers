@@ -43,7 +43,7 @@ pr="$(printf '{"session_id":"budget-%s","prompt":"%s"}' "$$" "$all" | TMPDIR="$T
 check "prompt-nudges, all five ($(printf '%s' "$pr" | grep -c '^Causal Powers:') nudges)" "$(printf '%s' "$pr" | chars_of)" 9000 chars
 
 # every text added in step 4, one source file each: word cap, then character cap
-for f in referee-request:120 referee-stop:120 referee-again:120 referee-rows:60 acquisition-card:150 commit-card:150 \
+for f in referee-request:120 referee-stop:120 referee-again:120 referee-refuse:120 referee-rows:60 acquisition-card:150 commit-card:150 \
          author-standards:70 inline-code:100 nudge-check:80 nudge-wrong-number:80 nudge-looked-up-fact:80 nudge-referee:80 nudge-diagnose:80 \
          codex-review:60 codex-referee-request:40 codex-referee-stop:40 codex-referee-wait:20 codex-search:20; do
   name="${f%%:*}"; cap="${f##*:}"

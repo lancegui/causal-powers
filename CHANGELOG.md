@@ -2,6 +2,26 @@
 
 All notable changes to Causal Powers. Versions follow the plugin manifest.
 
+## 1.2.0 — See what the checks did (2026-12-16)
+
+- **A hook log.** Claude Code now calls every hook through `hooks/run`, which
+  passes the hook's output through unchanged and adds one line per call to
+  `~/.causal-powers/log/<session id>.tsv`: time, hook, outcome (silent, told,
+  refused, held, error), the rule texts sent, and the tool call. A silent check
+  left no record before. `/causal-powers:diagnose trace` prints the sequence
+  with what the model did next; a full diagnose prints it under the timeline.
+  Sessions started before this version have no log. Codex is not logged.
+- **An ignored referee request now stops the next run.** When the model was
+  asked to dispatch the referee, dispatched nothing and starts another analysis
+  run in the same turn, that run is refused once, naming every file not yet
+  read. One dispatch covers them all. The referee does not have to report
+  before the run, only before the reply. A run sent in the same message as the
+  one that raised the request is let through, and subagents are never refused.
+  Claude Code only. The hold at the end of the reply is unchanged.
+- `diagnose-session.py` runs under `python3 -I`.
+- New offline test `scripts/test-hook-log.py`; `scripts/test-moments.sh` has
+  332 cases (was 321).
+
 ## 1.1.0 — Codex alongside Claude Code (2026-12-16)
 
 - Local Codex now has its own hook configuration. Both clients share the

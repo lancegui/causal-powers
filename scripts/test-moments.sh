@@ -30,6 +30,7 @@ run() { # $1 hook  $2 payload  [TMPDIR override in $T]
   fi
 }
 denied() { printf '%s' "$out" | grep -q '"permissionDecision":"deny"'; }
+stopped() { denied && printf '%s' "$out" | grep -q 'this run was stopped'; }
 requested() { printf '%s' "$out" | grep -q 'causal-powers:referee agent in the background'; }
 
 # payload builders; code is a JSON-escaped string (\n between lines, \" for quotes)
@@ -203,7 +204,9 @@ run "$SV" "$(bash_p $S 'cd /tmp/proj && Rscript code/build.R')"
 requested && ok "first run after new choice lines requests the referee" || bad "first run after new choice lines requests the referee" "$out"
 printf '%s' "$out" | grep -q "$P/code/build.R" && ok "request names the pending file" || bad "request names the pending file"
 run "$SV" "$(bash_p $S 'Rscript code/build.R')"
-[ -z "$out" ] && ok "second run in the same turn requests nothing" || bad "second run in the same turn requests nothing" "$out"
+stopped && printf '%s' "$out" | grep -q "$P/code/build.R" && ok "asked, not dispatched, a second run: refused, naming the file" || bad "asked, not dispatched, a second run: refused, naming the file" "$out"
+run "$SV" "$(bash_p $S 'Rscript code/build.R')"
+[ -z "$out" ] && ok "... once: the retry passes" || bad "... once: the retry passes" "$out"
 referee_p() { printf '{"session_id":"%s","hook_event_name":"PreToolUse","tool_name":"Agent","tool_input":{"subagent_type":"causal-powers:referee","run_in_background":true,"prompt":"read the code"},"tool_use_id":"toolu_%s"}' "$1" "$RANDOM"; }
 run "$SV" "$(referee_p $S)"
 run "$PN" "$(prompt_p $S 'now add the controls')"
@@ -221,7 +224,7 @@ run "$SV" "$(edit_p $S "$P/code/build.R" 'nrow(df)' 'df <- df %>% filter(year >=
 run "$SV" "$(bash_p $S 'Rscript code/build.R')"
 requested && ok "edit to one filter( line, then a run: referee requested" || bad "edit to one filter( line, then a run: referee requested" "$out"
 run "$SV" "$(bash_p $S 'Rscript code/build.R')"
-[ -z "$out" ] && ok "... and only once" || bad "... and only once" "$out"
+stopped && ok "... and the next run without a dispatch is refused: a typed prompt starts a new round" || bad "... and the next run without a dispatch is refused: a typed prompt starts a new round" "$out"
 run "$SV" "$(edit_p $S "$P/code/build.R" 'x' 'df <- df %>% filter(year >= 2014)')"
 run "$PN" "$(prompt_p $S '<task-notification><task-id>a1</task-id> done</task-notification>')"
 [ -e "$ST/cp-ref-requested-$S" ] && ok "agent traffic does not start a user turn" || bad "agent traffic does not start a user turn"
@@ -252,7 +255,10 @@ again && printf '%s' "$out" | grep -q "$P/code/late.R" && ! printf '%s' "$out" |
   && ok "same turn, after the dispatch: one more read is asked for, naming the late file only" || bad "same turn, after the dispatch: one more read is asked for, naming the late file only" "$out"
 run "$SV" "$(write_p $S "$P/code/a.R" 'x <- x %>% drop_na(rate)')"
 run "$SV" "$(bash_p $S 'Rscript code/a.R')"
-[ -z "$out" ] && grep -qxF "$P/code/a.R" "$ST/cp-ref-late-$S" && ok "... once: more late code is recorded and asks nothing" || bad "... once: more late code is recorded and asks nothing" "$out"
+stopped && printf '%s' "$out" | grep -q "$P/code/late.R" && printf '%s' "$out" | grep -q "$P/code/a.R" && grep -qxF "$P/code/a.R" "$ST/cp-ref-late-$S" \
+  && ok "... not dispatched again, more late code: refused, naming both files" || bad "... not dispatched again, more late code: refused, naming both files" "$out"
+run "$SV" "$(bash_p $S 'Rscript code/a.R')"
+[ -z "$out" ] && ok "... once" || bad "... once" "$out"
 run "$PN" "$(prompt_p $S 'ok, next step')"
 grep -qxF "$P/code/late.R" "$ST/cp-ref-pending-$S" 2>/dev/null && [ ! -e "$ST/cp-ref-late-$S" ] \
   && ok "late files no referee read are pending again at the next typed prompt" || bad "late files no referee read are pending again at the next typed prompt"
@@ -275,6 +281,48 @@ run "$SV" "$(bash_p ref9 'Rscript code/scratch.R')"
 run "$SV" "$(write_p ref9 "$P/code/build.R" 'panel <- deaths %>% left_join(pop, by = c(\"fips\", \"year\"))' sub1 general-purpose)"
 run "$SV" "$(bash_p ref9 'Rscript code/build.R' sub1 general-purpose)"
 [ -z "$out" ] && [ -s "$ST/cp-ref-pending-ref9" ] && ok "a subagent's later run in the same turn hears nothing and stays pending" || bad "a subagent's later run in the same turn hears nothing and stays pending" "$out"
+
+# the refusal: one dispatch covers the code that was stopped, and who is never refused
+S=ref11
+run "$SV" "$(write_p $S "$P/code/scratch.R" 'deaths %>% filter(is.na(n)) %>% nrow()')"
+run "$SV" "$(bash_p $S 'Rscript code/scratch.R')"
+run "$SV" "$(write_p $S "$P/code/build.R" 'panel <- deaths %>% left_join(pop, by = c(\"fips\", \"year\"))')"
+run "$SV" "$(bash_p $S 'ls output')"
+[ -z "$out" ] && ok "asked, not dispatched: a command that runs no analysis passes" || bad "asked, not dispatched: a command that runs no analysis passes" "$out"
+run "$SV" "$(bash_p $S 'Rscript code/scratch.R' sub1 general-purpose)"
+denied && bad "asked, not dispatched: a subagent's run is not refused" || ok "asked, not dispatched: a subagent's run is not refused"
+run "$SV" "$(bash_p $S 'Rscript code/build.R')"
+stopped && printf '%s' "$out" | grep -q "$P/code/scratch.R" && printf '%s' "$out" | grep -q "$P/code/build.R" \
+  && ok "asked, not dispatched, a new build: refused before it runs, naming both files" || bad "asked, not dispatched, a new build: refused before it runs, naming both files" "$out"
+run "$SV" "$(referee_p $S)"
+run "$SV" "$(bash_p $S 'Rscript code/build.R')"
+[ -z "$out" ] && ok "... dispatched: the build runs and no second read is asked for" || bad "... dispatched: the build runs and no second read is asked for" "$out"
+S=ref12
+run "$SV" "$(write_p $S "$P/code/scratch.R" 'deaths %>% filter(is.na(n)) %>% nrow()' sub1 general-purpose)"
+run "$SV" "$(bash_p $S 'Rscript code/scratch.R' sub1 general-purpose)"
+run "$SV" "$(bash_p $S 'Rscript code/a.R')"
+denied && bad "only a subagent's run made the referee due: the main session was never asked and is not refused" || ok "only a subagent's run made the referee due: the main session was never asked and is not refused"
+# two runs sent in one message: the second was sent before the request could be read
+S=ref13; TR="$WORK/one-message.jsonl"
+for x in "msg_A toolu_one" "msg_A toolu_two" "msg_B toolu_three"; do
+  printf '{"type":"assistant","message":{"id":"%s","content":[{"type":"tool_use","id":"%s","name":"Bash","input":{}}]}}\n' ${x% *} ${x#* }
+done > "$TR"
+batch_p() { bash_p $S "$1" | sed -E "s#\"cwd\"#\"transcript_path\":\"$TR\",\"cwd\"#; s#toolu_[0-9]+#$2#"; }
+run "$SV" "$(write_p $S "$P/code/scratch.R" 'deaths %>% filter(is.na(n)) %>% nrow()')"
+run "$SV" "$(batch_p 'Rscript code/scratch.R' toolu_one)"
+requested && ok "one message, two runs: the first requests the referee" || bad "one message, two runs: the first requests the referee" "$out"
+run "$SV" "$(batch_p 'Rscript code/a.R' toolu_two)"
+[ -z "$out" ] && ok "... the second is not refused" || bad "... the second is not refused" "$out"
+run "$SV" "$(batch_p 'Rscript code/a.R' toolu_three)"
+stopped && ok "... a run in the next message is" || bad "... a run in the next message is" "$out"
+# Codex has its own referee flow (hooks/codex.py)
+S=ref14
+run "$SV" "$(write_p $S "$P/code/scratch.R" 'deaths %>% filter(is.na(n)) %>% nrow()')"
+export CP_CLIENT=codex
+run "$SV" "$(bash_p $S 'Rscript code/scratch.R')"
+run "$SV" "$(bash_p $S 'Rscript code/scratch.R')"
+denied && bad "Codex: a second run is not refused" || ok "Codex: a second run is not refused"
+unset CP_CLIENT
 
 ################ an Edit read in place: one argument, one number, a removed line ################
 mk() { python3 -c 'import json, sys; open(sys.argv[1], "w").write(json.loads("\"" + sys.argv[2] + "\""))' "$1" "$2"; }
